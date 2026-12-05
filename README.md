@@ -1,7 +1,7 @@
 <div align="center">
 
 <!-- Раскомментируй строку ниже, когда добавишь логотип в папку assets/ -->
-<!-- <img src="assets/logo.png" alt="Cat Browser Logo" width="96" height="96"> -->
+<img src="assets/logo.png" alt="Cat Browser Logo" width="96" height="96"> -->
 
 # Cat Browser
 
