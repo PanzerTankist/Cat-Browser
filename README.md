@@ -53,6 +53,6 @@ Modern browsers have become overloaded with AI sidebars, shopping widgets, news 
 To build and package **Cat Browser** locally on Windows 10/11 (x64):
 
 ```powershell
-git clone [https://github.com/ВАШ_НИК/Cat-Browser.git](https://github.com/ВАШ_НИК/Cat-Browser.git)
+git clone [https://github.com/ВАШ_НИК/Cat-Browser.git](https://github.com/PanzerTankist/Cat-Browser.git)
 cd Cat-Browser
 .\build.ps1
