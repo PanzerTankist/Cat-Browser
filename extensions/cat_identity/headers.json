@@ -1,0 +1,40 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "User-Agent",
+          "operation": "set",
+          "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) CatBrowser/__MAJOR__.0.0.0 Safari/537.36"
+        },
+        {
+          "header": "Sec-CH-UA",
+          "operation": "set",
+          "value": "\"Cat Browser\";v=\"__MAJOR__\", \"Not:A-Brand\";v=\"99\""
+        },
+        {
+          "header": "Sec-CH-UA-Full-Version-List",
+          "operation": "set",
+          "value": "\"Cat Browser\";v=\"__MAJOR__.0.0.0\", \"Not:A-Brand\";v=\"99.0.0.0\""
+        }
+      ]
+    },
+    "condition": {
+      "urlFilter": "*",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "xmlhttprequest",
+        "script",
+        "image",
+        "stylesheet",
+        "font",
+        "media",
+        "other"
+      ]
+    }
+  }
+]

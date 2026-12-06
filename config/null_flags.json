@@ -1,0 +1,23 @@
+{
+  "user_data_dir_env": "%LOCALAPPDATA%\\CatBrowser\\User Data",
+  "flags": [
+    "--lang=en-US",
+    "--show-avatar-button=never",
+    "--hide-side-panel",
+    "--hide-extensions-menu",
+    "--hide-crashed-bubble",
+    "--disable-search-engine-collection",
+    "--disable-search-engine-choice-screen",
+    "--fingerprinting-canvas-image-data-noise",
+    "--fingerprinting-canvas-measuretext-noise",
+    "--fingerprinting-client-rects-noise",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--disable-speech-api",
+    "--no-default-browser-check",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-sync",
+    "--enable-features=VerticalTabs,EncryptedClientHello,StrictOriginIsolation",
+    "--disable-features=TabStripComboButton,LensOverlay,MediaRouter,SidePanelPinning,ChromeWhatsNewUI,TabHoverCardImages,PrivacySandboxSettings4,OptimizationGuideModelDownloading,OptimizationHints,InterestFeedContentSuggestions,Translate"
+  ]
+}

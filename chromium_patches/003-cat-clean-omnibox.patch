@@ -1,0 +1,32 @@
+From: Cat Browser Project <dev@catbrowser.local>
+Subject: [PATCH 3/5] Cat UI: 10dp squircle omnibox and slim toolbar margins
+
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index ad7cfc4..88b17ba 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -561,8 +561,8 @@ int LocationBarView::GetBorderRadius() const {
+ 
+ // static
+ int LocationBarView::ComputeBorderRadius(gfx::Size size) {
+-  return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+-      views::Emphasis::kMaximum, size);
++  // Cat Browser: Refined 10dp architectural squircle omnibox.
++  return 10;
+ }
+ 
+ // static
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+index b3c115c..37efc2d 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -1850,6 +1850,9 @@ void ToolbarView::LayoutCommon() {
+         gfx::Insets::TLBR(interior_margin.top(), 0, interior_margin.bottom(),
+                           0));
+   }
++  // Cat Browser: Slim 4dp vertical toolbar interior padding.
++  interior_margin.set_top(4);
++  interior_margin.set_bottom(4);
+   layout_manager_->SetInteriorMargin(interior_margin);
+ 
+   // Extend buttons to the window edge if we're either in a maximized or

@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Cat Browser Identity",
+  "version": "1.0.0",
+  "description": "Identifies the browser as Cat Browser across User-Agent and Client Hints.",
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "cat_identity_headers",
+        "enabled": true,
+        "path": "headers.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["identity.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ]
+}

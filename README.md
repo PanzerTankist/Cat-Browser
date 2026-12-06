@@ -1,58 +1,99 @@
-<div align="center">
+<p align="center">
+  <img src="assets/icons/logo.png" alt="Cat Browser Logo" width="96" height="96" />
+</p>
 
-<!-- Раскомментируй строку ниже, когда добавишь логотип в папку assets/ -->
-<img src="assets/logo.png" alt="Cat Browser Logo" width="96" height="96">
+<h1 align="center">Cat Browser</h1>
 
-# Cat Browser
+<p align="center">
+  <strong>Minimal, fast &amp; private Windows browser built on Ungoogled Chromium 158.</strong><br/>
+  Zero telemetry. Built-in Tor. macOS Tahoe–style hardware rounded corners.
+</p>
 
-**An ultra-minimalist, fast, and privacy-focused web browser for Windows built on Ungoogled Chromium.**
+<p align="center">
+  <a href="https://github.com/PanzerTankist/Cat-Browser/releases/latest">
+    <img src="https://img.shields.io/github/v/release/PanzerTankist/Cat-Browser?style=for-the-badge&color=141519&label=Download" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Chromium-158.0.8127.107-4f46e5?style=for-the-badge" alt="Chromium 158" />
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0ea5e9?style=for-the-badge" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Telemetry-Zero-10b981?style=for-the-badge" alt="Zero Telemetry" />
+</p>
 
-*Zero bloat. Zero telemetry. Total visual quiet.*
-
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20(x64)-0D0D0F?style=flat-square&logo=windows&logoColor=white)](https://github.com/ВАШ_НИК/Cat-Browser/releases)
-[![Engine](https://img.shields.io/badge/Core-Ungoogled%20Chromium-16161A?style=flat-square&logo=googlechrome&logoColor=white)](https://github.com/ungoogled-software/ungoogled-chromium)
-[![License](https://img.shields.io/badge/License-MIT-27272A?style=flat-square)](LICENSE)
-[![Latest Release](https://img.shields.io/github/v/release/PanzerTankist/Cat-Browser?style=flat-square&color=E4E4E7&labelColor=16161A)](https://github.com/ВАШ_НИК/Cat-Browser/releases)
-
-[Download Latest Release](https://github.com/PanzerTankist/Cat-Browser/releases) · [Report a Bug](https://github.com/PanzerTankist/Cat-Browser/issues) · [Request a Feature](https://github.com/PanzerTankist/Cat-Browser/issues)
-
-</div>
+<p align="center">
+  <img src="assets/screenshots/cat-browser.png" alt="Cat Browser Preview" width="760" />
+</p>
 
 ---
 
-<!-- Замени путь на актуальный скриншот браузера -->
-![Cat Browser Preview](assets/preview.jpg)
+## Features
 
-## Why Cat Browser?
+- **Zero Telemetry & Clean Chromium 158 Core** — Compiled from Ungoogled Chromium (`158.0.8127.107`) with Google accounts, sync, background services, Privacy Sandbox, Cast, Lens, and *"Managed by your organization"* nag banners removed in C++.
+- **Built-in Fast Tor + Live Toggle** — Bundled Tor Expert Bundle with warm-circuit startup and a live **`Built-in Tor: ON / OFF`** switch directly in `cat://settings` (no browser restart required).
+- **Cat Privacy Shield + uBlock Origin Lite (MV3)** — Blocks ads, trackers, WebRTC IP leaks, geolocation requests, WebGL/Audio fingerprinting, and tracking URL parameters out of the box.
+- **Native `cat://` URL Scheme** — Type `cat://settings`, `cat://extensions`, `cat://flags`, and more natively in the address bar.
+- **macOS Tahoe–Style Hardware Rounded Corners** — Configurable right in `cat://settings/appearance` (`0px`, `4px`, `8px`, `16px`, `22px`, `28px`) powered by hardware anti-aliased DirectComposition (`IDCompositionRectangleClip`) on Windows 11 with zero border artifacts.
+- **Live macOS Window Buttons Toggle** — Switch between authentic top-left macOS traffic lights (with synchronized group hover glyphs) and standard top-right Windows buttons in `cat://settings/appearance` without restarting.
+- **Floating Pill Tabs & Compact Omnibox** — Helium-inspired minimal light UI with floating squircle tabs and a compact 30dp address bar patched in C++.
+- **Native New Tab Page (`cat://newtab`)** — Embedded directly into `resources.pak` (instant load, no `chrome-extension://` bar), with custom wallpaper upload (stored locally in IndexedDB), real site favicons, 4 color palettes, and optional clock/shortcuts.
+- **First-Run Welcome & Import Wizard** — Choose English or Russian, pick Tor or Direct mode, and import Bookmarks, History, Cookies, and Passwords from Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, or Yandex.
+- **Modern HiDPI Zero-Admin Installer** — Crisp Per-Monitor V2 DPI installer (`CatBrowserSetup.exe`) that installs into `%LOCALAPPDATA%\CatBrowser\Application` without UAC/Admin rights, registers Windows Default Browser associations, and supports silent install (`/S`).
 
-Modern browsers have become overloaded with AI sidebars, shopping widgets, news feeds, and background telemetry. **Cat Browser** is built around the opposite philosophy: a clean, quiet, distraction-free interface powered by the speed and compatibility of **Ungoogled Chromium**.
-
-### Key Features
-
-* **Ultra-Minimalist UI & New Tab** — No weather widgets, news feeds, or visual noise. Just a clean new tab page with two simple controls — add a shortcut or customize the page — and a stripped-back toolbar.
-* **Ungoogled Chromium Core** — Full compatibility with modern web standards and Chrome extensions, with Google services, trackers, and background telemetry removed.
-* **Privacy Hardened Out of the Box** — Strict defaults enabled from the first launch: HTTPS-Only mode, third-party cookie blocking, WebRTC leak protection, and privacy-respecting search.
-* **Lightweight & Fast** — Instant startup and low resource overhead without bloated background services.
-* **100% Open Source** — Transparent configuration, build scripts, and packaging.
+<p align="center">
+  <img src="assets/screenshots/cat-installer.png" alt="Cat Browser Installer" width="460" />
+</p>
 
 ---
 
 ## Installation
 
-1. Go to the [**Releases**](https://github.com/PanzerTankist/Cat-Browser/releases) page.
-2. Download the latest `CatBrowserSetup.exe` (or portable `.zip` archive).
-3. Run the installer and launch **Cat Browser**.
+1. Download **`CatBrowserSetup.exe`** from [**GitHub Releases**](https://github.com/PanzerTankist/Cat-Browser/releases/latest).
+2. Run `CatBrowserSetup.exe` — no Administrator rights required.
+3. Optional silent install:
+   ```powershell
+   .\CatBrowserSetup.exe /S
+   ```
 
-> **Note on Windows SmartScreen:**  
-> Because Cat Browser is a brand-new indie open-source project without a commercial EV code-signing certificate yet, Windows SmartScreen may display an *"Unknown publisher"* warning on first run. Click **More info → Run anyway** to proceed. All build scripts and configurations are publicly available in this repository for inspection.
+> **Note:** Since `CatBrowserSetup.exe` is an independent open-source build without a paid EV code-signing certificate, Windows SmartScreen may show *"Windows protected your PC"* on first run. Click **More info → Run anyway** (you can verify the SHA-256 checksum listed on the release page).
 
 ---
 
 ## Building from Source
 
-To build and package **Cat Browser** locally on Windows 10/11 (x64):
+### Requirements
+- Windows 10/11 x64
+- Visual Studio 2022 Build Tools (Desktop C++ + ATL/MFC) & Windows 11 SDK
+- Python 3.11+, 7-Zip, ~150 GB free SSD space, 32 GB RAM (for full C++ Chromium compilation)
 
+### Package Standalone Installer
 ```powershell
-git clone [https://github.com/PanzerTankist/Cat-Browser.git](https://github.com/PanzerTankist/Cat-Browser.git)
-cd Cat-Browser
-.\build.ps1
+.\scripts\package_installer.ps1 -SourceDir "F:\cat_chromium_build\stage\CatBrowser"
+```
+
+### Full C++ Chromium Build
+```powershell
+.\cloud_build\build_in_cloud.ps1 -WorkDir "F:\cat_chromium_build"
+```
+
+---
+
+## Project Structure
+
+```text
+Cat-Browser/
+├── assets/             # App icons (ICO/PNG/SVG), VisualElements & screenshots
+├── chromium_patches/   # Custom C++ patches for Ungoogled Chromium 158
+├── config/             # initial_preferences, privacy policies & flags
+├── extensions/         # Cat Privacy Shield & uBlock Origin Lite integration
+├── installer/          # HiDPI C# SFX installer (CatSetup.cs), app.manifest & uninstaller
+├── scripts/            # Build, resource patching & packaging automation
+├── src/                # Native CatBrowser.exe launcher & CatWelcome.exe import wizard
+├── themes/             # Light/dark minimal browser themes
+└── ui/                 # Native New Tab page (newtab.html + newtab.js)
+```
+
+---
+
+## Credits
+
+- [Ungoogled Chromium](https://github.com/ungoogled-software/ungoogled-chromium)
+- [Tor Project](https://www.torproject.org/)
+- [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home)

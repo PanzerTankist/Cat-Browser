@@ -1,0 +1,974 @@
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+index 98d7b6df1c..9900630ea3 100644
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -63,10 +63,8 @@
+ #include "components/prefs/pref_service.h"
+ #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
+ #include "components/proxy_config/proxy_config_pref_names.h"
+-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/saved_tab_groups/public/pref_names.h"
+ #include "components/search_engines/default_search_manager.h"
+-#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/skills/public/skills_prefs.h"
+ #include "components/spellcheck/browser/pref_names.h"
+ #include "components/supervised_user/core/common/pref_names.h"
+@@ -224,6 +222,10 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+   s_allowlist = new PrefsUtil::TypedPrefMap();
+ 
+   // Miscellaneous
++  (*s_allowlist)["cat.macos_window_buttons"] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)["cat.ui_corner_radius"] =
++      settings_api::PrefType::kNumber;
+   (*s_allowlist)[::embedder_support::kAlternateErrorPagesEnabled] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[autofill::prefs::kAutofillProfileEnabled] =
+@@ -431,8 +433,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kNumber;
+ 
+   // Privacy page
+-  (*s_allowlist)[::prefs::kSigninAllowedOnNextStartup] =
+-      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kDnsOverHttpsMode] = settings_api::PrefType::kString;
+   (*s_allowlist)[::prefs::kDnsOverHttpsTemplates] =
+       settings_api::PrefType::kString;
+@@ -458,26 +458,12 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kBoolean;
+ 
+   // Security page
+-  (*s_allowlist)[::kGeneratedPasswordLeakDetectionPref] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingEnabled] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingEnhanced] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingScoutReportingEnabled] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingNoProtectionDisabledPermanently] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::safe_browsing::kGeneratedSafeBrowsingPref] =
+-      settings_api::PrefType::kNumber;
+   (*s_allowlist)[::prefs::kHttpsOnlyModeEnabled] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::kGeneratedHttpsFirstModePref] =
+       settings_api::PrefType::kNumber;
+   (*s_allowlist)[::prefs::kHttpsFirstModeBundleToastQueued] =
+       settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSecuritySettingsBundle] =
+-      settings_api::PrefType::kNumber;
+   (*s_allowlist)[::safe_browsing::kGeneratedSecuritySettingsBundlePref] =
+       settings_api::PrefType::kNumber;
+ 
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+index b2aaf8dca5..64aeba134f 100644
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -11,13 +11,11 @@ export function getHtml(this: SettingsAppearancePageElement) {
+   return html`<!--_html_template_start_-->
+ <settings-section page-title="$i18n{appearancePageTitle}">
+   <div route-path="default">
+-    <div class="settings-row first" id="themeRow"
++    <div class="cr-row first" id="themeRow"
+         ?hidden="${!this.pageVisibility_.setTheme}">
+-      <cr-link-row id="openTheme" class="first"
+-          ?hidden="${!this.pageVisibility_.setTheme}" label="$i18n{themes}"
+-          sub-label="${this.themeSublabel_}" @click="${this.onThemeClick_}"
+-          external>
+-      </cr-link-row>
++      <div class="flex cr-padded-text">
++        <div>$i18n{themes}</div><div class="secondary">${this.themeSublabel_}</div>
++      </div>
+ <if expr="not is_linux">
+       ${this.themeIdPref_?.value ? html`
+         <div class="separator"></div>
+@@ -79,6 +77,21 @@ export function getHtml(this: SettingsAppearancePageElement) {
+         `)}
+       </select>
+     </div>
++    <settings-toggle-button id="catMacosWindowButtons"
++        pref-key="cat.macos_window_buttons"
++        label="macOS window buttons"
++        sub-label="Use macOS traffic light buttons instead of standard Windows buttons">
++    </settings-toggle-button>
++    <div class="cr-row">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        Window corner roundness
++      </div>
++      <settings-dropdown-menu id="catCornerRadius"
++          label="Window corner roundness"
++          pref-key="cat.ui_corner_radius"
++          .menuOptions="${this.catCornerRadiusOptions_}">
++      </settings-dropdown-menu>
++    </div>
+     <div class="hr"
+         ?hidden="${!this.showHr_(
+             this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+index c8a96291d0..04c93b1d0e 100644
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -158,6 +158,7 @@ export class SettingsAppearancePageElement extends
+       // </if>
+ 
+       colorSchemeModeOptions_: {type: Array},
++      catCornerRadiusOptions_: {type: Array},
+       selectedColorSchemeMode_: {type: Number},
+       fontSizeOptions_: {type: Array},
+       pageZoomLevels_: {type: Array},
+@@ -255,6 +256,15 @@ export class SettingsAppearancePageElement extends
+     {value: 24, name: loadTimeData.getString('veryLarge')},
+   ];
+ 
++  protected accessor catCornerRadiusOptions_: DropdownMenuOptionList = [
++    {value: 0, name: 'Sharp (0px)'},
++    {value: 4, name: 'Small (4px)'},
++    {value: 8, name: 'Windows Default (8px)'},
++    {value: 16, name: 'macOS Rounded (16px)'},
++    {value: 22, name: 'Extra Rounded (22px)'},
++    {value: 28, name: 'macOS Tahoe (28px)'},
++  ];
++
+   protected accessor glassEffectOptions_: DropdownMenuOptionList = [
+     {value: 'false', name: loadTimeData.getString('glassEffectClassic')},
+     {value: 'true', name: loadTimeData.getString('glassEffectModern')},
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+index d2264ce903..100a3abfac 100644
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -126,6 +126,10 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+                                 pref_registration_flags);
+   registry->RegisterBooleanPref(prefs::kShowHomeButton, false,
+                                 pref_registration_flags);
++  registry->RegisterBooleanPref("cat.macos_window_buttons", false,
++                                pref_registration_flags);
++  registry->RegisterIntegerPref("cat.ui_corner_radius", 8,
++                                pref_registration_flags);
+   registry->RegisterBooleanPref(prefs::kSplitViewDragAndDropEnabled, true,
+                                 pref_registration_flags);
+ 
+@@ -145,7 +149,7 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(prefs::kWebAppCreateInAppsMenu, true);
+   registry->RegisterBooleanPref(prefs::kWebAppCreateInQuickLaunchBar, true);
+   registry->RegisterBooleanPref(
+-      translate::prefs::kOfferTranslateEnabled, true,
++      translate::prefs::kOfferTranslateEnabled, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterDictionaryPref(prefs::kBrowserWindowPlacement);
+   registry->RegisterDictionaryPref(prefs::kBrowserWindowPlacementPopup);
+@@ -158,13 +162,13 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+                                 false);
+ #endif
+   registry->RegisterStringPref(prefs::kWebRTCIPHandlingPolicy,
+-                               blink::kWebRTCIPHandlingDefault);
++                               blink::kWebRTCIPHandlingDisableNonProxiedUdp);
+   registry->RegisterListPref(prefs::kWebRTCIPHandlingUrl, base::ListValue());
+   registry->RegisterBooleanPref(prefs::kWebRTCPostQuantumKeyAgreement, false);
+   registry->RegisterStringPref(prefs::kWebRTCUDPPortRange, std::string());
+   registry->RegisterBooleanPref(prefs::kWebRtcEventLogCollectionAllowed, false);
+   registry->RegisterListPref(prefs::kWebRtcLocalIpsAllowedUrls);
+-  registry->RegisterBooleanPref(prefs::kWebRtcTextLogCollectionAllowed, true);
++  registry->RegisterBooleanPref(prefs::kWebRtcTextLogCollectionAllowed, false);
+   registry->RegisterListPref(
+       prefs::kWebRTCDiagnosticLogCollectionAllowedForOrigins,
+       base::ListValue());
+diff --git a/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc b/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
+index 63687a8691..ee9ad070b2 100644
+--- a/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
++++ b/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
+@@ -5,17 +5,26 @@
+ #include "chrome/browser/ui/views/frame/browser_caption_button_container_win.h"
+ 
+ #include <windows.h>
++#include <dwmapi.h>
+ 
++#include <cmath>
+ #include <memory>
+ 
+ #include "base/win/windows_version.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/frame/window_frame_util.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view_win.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/windows_caption_button.h"
++#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
++#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "chrome/browser/win/titlebar_config.h"
++#include "components/prefs/pref_service.h"
++#include "ui/aura/window.h"
++#include "ui/aura/window_tree_host.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/compositor/compositor.h"
+ #include "ui/strings/grit/ui_strings.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/layout/flex_layout.h"
+@@ -173,6 +182,25 @@ void BrowserCaptionButtonContainer::AddedToWidget() {
+   widget_observation_.Observe(widget);
+ 
+   UpdateButtons();
++  UpdateButtonOrder();
++
++  if (cat_pref_registrar_.IsEmpty() && frame_view_ &&
++      frame_view_->GetBrowserView() &&
++      frame_view_->GetBrowserView()->GetProfile() &&
++      frame_view_->GetBrowserView()->GetProfile()->GetPrefs()) {
++    cat_pref_registrar_.Init(
++        frame_view_->GetBrowserView()->GetProfile()->GetPrefs());
++    cat_pref_registrar_.Add(
++        "cat.macos_window_buttons",
++        base::BindRepeating(
++            &BrowserCaptionButtonContainer::OnCatMacosButtonsPrefChanged,
++            base::Unretained(this)));
++    cat_pref_registrar_.Add(
++        "cat.ui_corner_radius",
++        base::BindRepeating(
++            &BrowserCaptionButtonContainer::OnCatMacosButtonsPrefChanged,
++            base::Unretained(this)));
++  }
+ 
+   if (frame_view_->GetBrowserView()->IsWindowControlsOverlayEnabled()) {
+     SetBackground(
+@@ -181,17 +209,176 @@ void BrowserCaptionButtonContainer::AddedToWidget() {
+     // paints on top of the BrowserView.
+     SetPaintToLayer();
+   }
++
++  ApplyCatWindowCornerRadius();
+ }
+ 
+ void BrowserCaptionButtonContainer::RemovedFromWidget() {
++  if (views::Widget* widget = GetWidget()) {
++    if (aura::Window* native_window = widget->GetNativeWindow();
++        native_window && native_window->GetHost()) {
++      HWND hwnd = native_window->GetHost()->GetAcceleratedWidget();
++      if (hwnd && ::IsWindow(hwnd)) {
++        ::RemovePropW(hwnd, L"CatCornerRadiusPx");
++      }
++    }
++  }
++  cat_pref_registrar_.Reset();
+   CHECK(widget_observation_.IsObserving(), base::NotFatalUntil::M162);
+   widget_observation_.Reset();
+ }
+ 
++void BrowserCaptionButtonContainer::UpdateButtonOrder() {
++  bool macos = false;
++  if (frame_view_ && frame_view_->GetBrowserView() &&
++      frame_view_->GetBrowserView()->GetProfile() &&
++      frame_view_->GetBrowserView()->GetProfile()->GetPrefs()) {
++    macos = frame_view_->GetBrowserView()->GetProfile()->GetPrefs()->GetBoolean(
++        "cat.macos_window_buttons");
++  }
++  if (macos) {
++    // Authentic macOS order: Red (Close), Yellow (Minimize), Green (Maximize/Restore)
++    ReorderChildView(close_button_, 0);
++    ReorderChildView(minimize_button_, 1);
++    ReorderChildView(maximize_button_, 2);
++    ReorderChildView(restore_button_, 3);
++  } else {
++    // Standard Windows order: Minimize, Maximize/Restore, Close
++    ReorderChildView(minimize_button_, 0);
++    ReorderChildView(maximize_button_, 1);
++    ReorderChildView(restore_button_, 2);
++    ReorderChildView(close_button_, 3);
++  }
++}
++
++void BrowserCaptionButtonContainer::ApplyCatWindowCornerRadius() {
++  if (applying_corner_radius_) {
++    return;
++  }
++  views::Widget* widget = GetWidget();
++  if (!widget || !frame_view_ || !frame_view_->GetBrowserView() ||
++      !frame_view_->GetBrowserView()->GetProfile() ||
++      !frame_view_->GetBrowserView()->GetProfile()->GetPrefs()) {
++    return;
++  }
++  aura::Window* native_window = widget->GetNativeWindow();
++  if (!native_window || !native_window->GetHost()) {
++    return;
++  }
++  HWND hwnd = native_window->GetHost()->GetAcceleratedWidget();
++  if (!hwnd || !::IsWindow(hwnd)) {
++    return;
++  }
++
++  applying_corner_radius_ = true;
++
++  const int radius_dip = frame_view_->GetBrowserView()
++                             ->GetProfile()
++                             ->GetPrefs()
++                             ->GetInteger("cat.ui_corner_radius");
++  const bool maximized_or_full =
++      frame_view_->IsMaximized() || widget->IsFullscreen();
++  const bool use_dcomp_round = (!maximized_or_full && radius_dip > 8);
++
++  // DWMWA_WINDOW_CORNER_PREFERENCE = 33
++  // 1 = DWMWCP_DONOTROUND (0px), 2 = DWMWCP_ROUND (8px), 3 = DWMWCP_ROUNDSMALL (4px)
++  DWORD dwm_pref = 2;
++  if (maximized_or_full || radius_dip <= 0 || use_dcomp_round) {
++    dwm_pref = 1;
++  } else if (radius_dip <= 4) {
++    dwm_pref = 3;
++  } else {
++    dwm_pref = 2;
++  }
++
++  const int custom_mode = use_dcomp_round ? 1 : 0;
++  bool mode_changed = (custom_mode != last_custom_round_mode_);
++  if (mode_changed) {
++    last_custom_round_mode_ = custom_mode;
++    if (use_dcomp_round) {
++      // Disable DWM square non-client frame, Mica backdrop, and 1px outer border
++      // so WS_EX_NOREDIRECTIONBITMAP lets DCLayerTree's hardware anti-aliased
++      // IDCompositionRectangleClip composite directly onto the desktop with
++      // zero white corner triangles or border artifacts.
++      DWORD dwm_backdrop = 1;      // DWMSBT_NONE
++      DWORD dwm_border = 0xFFFFFFFE; // DWMWA_COLOR_NONE
++      DWMNCRENDERINGPOLICY ncrp = DWMNCRP_DISABLED;
++      ::DwmSetWindowAttribute(hwnd, 38, &dwm_backdrop, sizeof(dwm_backdrop));
++      ::DwmSetWindowAttribute(hwnd, 34, &dwm_border, sizeof(dwm_border));
++      ::DwmSetWindowAttribute(hwnd, DWMWA_NCRENDERING_POLICY, &ncrp,
++                              sizeof(ncrp));
++    } else {
++      DWMNCRENDERINGPOLICY ncrp = DWMNCRP_USEWINDOWSTYLE;
++      DWORD dwm_backdrop = 2;      // DWMSBT_MAINWINDOW
++      DWORD dwm_border = 0xFFFFFFFF; // DWMWA_COLOR_DEFAULT
++      ::DwmSetWindowAttribute(hwnd, DWMWA_NCRENDERING_POLICY, &ncrp,
++                              sizeof(ncrp));
++      ::DwmSetWindowAttribute(hwnd, 38, &dwm_backdrop, sizeof(dwm_backdrop));
++      ::DwmSetWindowAttribute(hwnd, 34, &dwm_border, sizeof(dwm_border));
++    }
++  }
++
++  if (static_cast<int>(dwm_pref) != last_dwm_corner_pref_ || mode_changed) {
++    last_dwm_corner_pref_ = static_cast<int>(dwm_pref);
++    ::DwmSetWindowAttribute(hwnd, 33, &dwm_pref, sizeof(dwm_pref));
++  }
++
++  const UINT dpi = ::GetDpiForWindow(hwnd);
++  const float scale = dpi > 0 ? (dpi / 96.0f) : 1.0f;
++  const int radius_px =
++      use_dcomp_round ? static_cast<int>(std::lround(radius_dip * scale)) : 0;
++
++  HANDLE prop_val =
++      reinterpret_cast<HANDLE>(static_cast<uintptr_t>(radius_px));
++  ::SetPropW(hwnd, L"CatCornerRadiusPx", prop_val);
++  if (HWND d3d_child =
++          ::FindWindowExW(hwnd, nullptr, L"Intermediate D3D Window", nullptr)) {
++    ::SetPropW(d3d_child, L"CatCornerRadiusPx", prop_val);
++  }
++
++  if (radius_px != last_radius_px_ || mode_changed) {
++    last_radius_px_ = radius_px;
++    if (auto* compositor = widget->GetCompositor()) {
++      compositor->ScheduleFullRedraw();
++    }
++  }
++
++  applying_corner_radius_ = false;
++}
++
++void BrowserCaptionButtonContainer::OnWidgetVisibilityChanged(
++    views::Widget* widget,
++    bool visible) {
++  if (visible) {
++    ApplyCatWindowCornerRadius();
++  }
++}
++
++void BrowserCaptionButtonContainer::OnCatMacosButtonsPrefChanged() {
++  UpdateButtonOrder();
++  ApplyCatWindowCornerRadius();
++  minimize_button_->InvalidateLayout();
++  maximize_button_->InvalidateLayout();
++  restore_button_->InvalidateLayout();
++  close_button_->InvalidateLayout();
++  PreferredSizeChanged();
++  InvalidateLayout();
++  SchedulePaint();
++  if (frame_view_) {
++    frame_view_->InvalidateLayout();
++    frame_view_->SchedulePaint();
++    if (frame_view_->GetBrowserView()) {
++      frame_view_->GetBrowserView()->InvalidateLayout();
++      frame_view_->GetBrowserView()->SchedulePaint();
++    }
++  }
++}
++
+ void BrowserCaptionButtonContainer::OnWidgetBoundsChanged(
+     views::Widget* widget,
+     const gfx::Rect& new_bounds) {
+   UpdateButtons();
++  ApplyCatWindowCornerRadius();
+ }
+ 
+ void BrowserCaptionButtonContainer::UpdateButtons() {
+diff --git a/chrome/browser/ui/views/frame/browser_caption_button_container_win.h b/chrome/browser/ui/views/frame/browser_caption_button_container_win.h
+index bda5b2b0ab..61fd6f5d1e 100644
+--- a/chrome/browser/ui/views/frame/browser_caption_button_container_win.h
++++ b/chrome/browser/ui/views/frame/browser_caption_button_container_win.h
+@@ -7,6 +7,7 @@
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "base/scoped_observation.h"
++#include "components/prefs/pref_change_registrar.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
+ #include "ui/views/controls/button/button.h"
+@@ -49,6 +50,7 @@ class BrowserCaptionButtonContainer : public views::View,
+   // views::WidgetObserver:
+   void OnWidgetBoundsChanged(views::Widget* widget,
+                              const gfx::Rect& new_bounds) override;
++  void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override;
+ 
+   void ResetWindowControls();
+ 
+@@ -62,6 +64,9 @@ class BrowserCaptionButtonContainer : public views::View,
+   // this mode, the web contents covers the frame view and so does it's legacy
+   // hwnd which prevent tooltips being shown for the caption buttons.
+   void UpdateButtonToolTipsForWindowControlsOverlay();
++  void OnCatMacosButtonsPrefChanged();
++  void UpdateButtonOrder();
++  void ApplyCatWindowCornerRadius();
+ 
+   const raw_ptr<BrowserFrameViewWin> frame_view_;
+   const raw_ptr<WindowsCaptionButton> minimize_button_;
+@@ -76,6 +81,12 @@ class BrowserCaptionButtonContainer : public views::View,
+       ui::TouchUiController::Get()->RegisterCallback(
+           base::BindRepeating(&BrowserCaptionButtonContainer::UpdateButtons,
+                               base::Unretained(this)));
++
++  PrefChangeRegistrar cat_pref_registrar_;
++  bool applying_corner_radius_ = false;
++  int last_dwm_corner_pref_ = -1;
++  int last_custom_round_mode_ = -1;
++  int last_radius_px_ = -1;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_CAPTION_BUTTON_CONTAINER_WIN_H_
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_win.cc b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+index 8bcc77c6b9..d2cf6d241d 100644
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+@@ -10,13 +10,16 @@
+ #include <memory>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/memory/raw_ref.h"
+ #include "base/scoped_observation.h"
+ #include "base/trace_event/common/trace_event_common.h"
+ #include "base/trace_event/trace_event.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/chrome_dll_resource.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_properties.h"
++#include "components/prefs/pref_service.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -162,6 +165,11 @@ BrowserLayoutParams BrowserFrameViewWin::GetBrowserLayoutParams() const {
+ }
+ 
+ bool BrowserFrameViewWin::CaptionButtonsOnLeadingEdge() const {
++  if (GetBrowserView() && GetBrowserView()->GetProfile() &&
++      GetBrowserView()->GetProfile()->GetPrefs()) {
++    return GetBrowserView()->GetProfile()->GetPrefs()->GetBoolean(
++        "cat.macos_window_buttons");
++  }
+   return false;
+ }
+ 
+@@ -420,8 +428,19 @@ gfx::RoundedCornersF BrowserFrameViewWin::GetWindowRoundedCorners() const {
+   const auto* const widget = GetWidget();
+   if (widget && !widget->IsMaximized() && !widget->IsFullscreen() &&
+       !IsWindowArranged(views::HWNDForWidget(widget))) {
+-    return gfx::RoundedCornersF(
+-        GetLayoutConstant(LayoutConstant::kToolbarCornerRadius));
++    int radius = GetLayoutConstant(LayoutConstant::kToolbarCornerRadius);
++    if (GetBrowserView() && GetBrowserView()->GetProfile() &&
++        GetBrowserView()->GetProfile()->GetPrefs()) {
++      radius = GetBrowserView()->GetProfile()->GetPrefs()->GetInteger(
++          "cat.ui_corner_radius");
++    }
++    // For custom radii > 8dp, DirectComposition clips the entire root visual
++    // with hardware anti-aliasing; keep inner corners square so no white
++    // corner triangles are painted behind the clip curve.
++    if (radius > 8) {
++      return gfx::RoundedCornersF();
++    }
++    return gfx::RoundedCornersF(static_cast<float>(std::max(0, radius)));
+   }
+   return gfx::RoundedCornersF();
+ }
+@@ -641,11 +660,21 @@ void BrowserFrameViewWin::PaintTitlebar(gfx::Canvas* canvas) const {
+   gfx::ScopedCanvas scoped_canvas(canvas);
+   float scale = canvas->UndoDeviceScaleFactor();
+   cc::PaintFlags flags;
+-  flags.setColor(color_utils::GetResultingPaintColor(
+-      GetColorProvider()->GetColor(ShouldPaintAsActive()
+-                                       ? kColorAccentBorderActive
+-                                       : kColorAccentBorderInactive),
+-      titlebar_color));
++  bool custom_dcomp_round = false;
++  if (!IsMaximized() && GetBrowserView() && GetBrowserView()->GetProfile() &&
++      GetBrowserView()->GetProfile()->GetPrefs()) {
++    custom_dcomp_round =
++        GetBrowserView()->GetProfile()->GetPrefs()->GetInteger(
++            "cat.ui_corner_radius") > 8;
++  }
++  flags.setColor(
++      custom_dcomp_round
++          ? titlebar_color
++          : color_utils::GetResultingPaintColor(
++                GetColorProvider()->GetColor(ShouldPaintAsActive()
++                                                 ? kColorAccentBorderActive
++                                                 : kColorAccentBorderInactive),
++                titlebar_color));
+   canvas->DrawRect(gfx::RectF(0, 0, width() * scale, y), flags);
+ 
+   const auto info = GetClientFrameElementInfo();
+@@ -727,20 +756,34 @@ void BrowserFrameViewWin::LayoutTitleBar() {
+ void BrowserFrameViewWin::LayoutCaptionButtons() {
+   TRACE_EVENT0("views.frame", "BrowserFrameViewWin::LayoutCaptionButtons");
+ 
++  const bool hide_window_buttons =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("hide-window-buttons");
+   caption_button_container_->SetVisible(
+-      !browser_widget()->IsFullscreen() ||
+-      GetBrowserView()->IsWindowControlsOverlayEnabled());
++      !hide_window_buttons &&
++      (!browser_widget()->IsFullscreen() ||
++       GetBrowserView()->IsWindowControlsOverlayEnabled()));
+ 
+   const gfx::Size preferred_size =
+-      caption_button_container_->GetPreferredSize();
++      hide_window_buttons ? gfx::Size()
++                          : caption_button_container_->GetPreferredSize();
+ 
+   const int height =
+       !GetBrowserView()->GetWebAppFrameToolbarPreferredSize().IsEmpty()
+           ? (TitlebarHeight(false) - WindowTopY())
+           : GetFrameHeight();
+ 
+-  caption_button_container_->SetBounds(width() - preferred_size.width(),
+-                                       WindowTopY(), preferred_size.width(),
++  int leading_x = 10;
++  if (CaptionButtonsOnLeadingEdge() && !IsMaximized() && GetBrowserView() &&
++      GetBrowserView()->GetProfile() &&
++      GetBrowserView()->GetProfile()->GetPrefs() &&
++      GetBrowserView()->GetProfile()->GetPrefs()->GetInteger(
++          "cat.ui_corner_radius") >= 22) {
++    leading_x = 14;
++  }
++  const int x = CaptionButtonsOnLeadingEdge()
++                    ? leading_x
++                    : (width() - preferred_size.width());
++  caption_button_container_->SetBounds(x, WindowTopY(), preferred_size.width(),
+                                        height);
+ }
+ 
+diff --git a/chrome/browser/ui/views/frame/windows_caption_button.cc b/chrome/browser/ui/views/frame/windows_caption_button.cc
+index a24088e544..222d778f87 100644
+--- a/chrome/browser/ui/views/frame/windows_caption_button.cc
++++ b/chrome/browser/ui/views/frame/windows_caption_button.cc
+@@ -8,6 +8,8 @@
+ 
+ #include "base/numerics/safe_conversions.h"
+ #include "base/win/windows_version.h"
++#include "chrome/browser/profiles/profile.h"
++#include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/frame/window_frame_util.h"
+@@ -17,6 +19,7 @@
+ #include "chrome/browser/ui/views/frame/layout/browser_view_layout_params.h"
+ #include "chrome/browser/ui/views/frame/top_container_view.h"
+ #include "chrome/grit/theme_resources.h"
++#include "components/prefs/pref_service.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/theme_provider.h"
+ #include "ui/base/ui_base_features.h"
+@@ -25,6 +28,22 @@
+ #include "ui/gfx/geometry/rect_conversions.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/scoped_canvas.h"
++#include "ui/views/view_utils.h"
++
++namespace {
++
++bool IsCatMacosButtonsEnabled(const BrowserFrameViewWin* frame_view) {
++  if (!frame_view || !frame_view->GetBrowserView()) {
++    return false;
++  }
++  Profile* profile = frame_view->GetBrowserView()->GetProfile();
++  if (!profile || !profile->GetPrefs()) {
++    return false;
++  }
++  return profile->GetPrefs()->GetBoolean("cat.macos_window_buttons");
++}
++
++}  // namespace
+ 
+ WindowsCaptionButton::WindowsCaptionButton(
+     PressedCallback callback,
+@@ -54,8 +73,12 @@ WindowsCaptionButton::CreateIconPainter() {
+ 
+ gfx::Size WindowsCaptionButton::CalculatePreferredSize(
+     const views::SizeBounds& available_size) const {
++  const bool macos_style = IsCatMacosButtonsEnabled(frame_view_);
+   const int width =
+-      WindowFrameUtil::kWindowsCaptionButtonWidth + GetBetweenButtonSpacing();
++      macos_style
++          ? 22
++          : (WindowFrameUtil::kWindowsCaptionButtonWidth +
++             GetBetweenButtonSpacing());
+ 
+   // TODO(bsep): The sizes in this function are for 1x device scale and don't
+   // match Windows button sizes at hidpi.
+@@ -88,6 +111,9 @@ SkColor WindowsCaptionButton::GetBaseForegroundColor() const {
+ }
+ 
+ void WindowsCaptionButton::OnPaintBackground(gfx::Canvas* canvas) {
++  if (IsCatMacosButtonsEnabled(frame_view_)) {
++    return;
++  }
+   // Paint the background of the button (the semi-transparent rectangle that
+   // appears when you hover or press the button).
+   const ui::ThemeProvider* theme_provider = GetThemeProvider();
+@@ -156,7 +182,17 @@ void WindowsCaptionButton::PaintButtonContents(gfx::Canvas* canvas) {
+   PaintSymbol(canvas);
+ }
+ 
++void WindowsCaptionButton::StateChanged(ButtonState old_state) {
++  views::Button::StateChanged(old_state);
++  if (IsCatMacosButtonsEnabled(frame_view_) && parent()) {
++    parent()->SchedulePaint();
++  }
++}
++
+ int WindowsCaptionButton::GetBetweenButtonSpacing() const {
++  if (IsCatMacosButtonsEnabled(frame_view_)) {
++    return 0;
++  }
+   const int display_order_index = GetButtonDisplayOrderIndex();
+   return display_order_index == 0
+              ? 0
+@@ -190,6 +226,120 @@ int WindowsCaptionButton::GetButtonDisplayOrderIndex() const {
+ }
+ 
+ void WindowsCaptionButton::PaintSymbol(gfx::Canvas* canvas) {
++  if (IsCatMacosButtonsEnabled(frame_view_)) {
++    gfx::ScopedCanvas scoped_canvas(canvas);
++    const float scale = canvas->UndoDeviceScaleFactor();
++    gfx::RectF bounds_rect(GetContentsBounds());
++    bounds_rect.Scale(scale);
++
++    const bool is_active = GetWidget() && GetWidget()->ShouldPaintAsActive();
++    const bool is_hovered = (GetState() == STATE_HOVERED);
++    const bool is_pressed = (GetState() == STATE_PRESSED);
++    bool group_hovered = is_hovered || is_pressed;
++    if (!group_hovered && parent()) {
++      for (const views::View* sibling : parent()->children()) {
++        if (const auto* btn = views::AsViewClass<views::Button>(sibling)) {
++          if (btn->GetState() == STATE_HOVERED ||
++              btn->GetState() == STATE_PRESSED) {
++            group_hovered = true;
++            break;
++          }
++        }
++      }
++    }
++    const bool show_color = is_active || group_hovered;
++
++    SkColor fill_color = SkColorSetRGB(0xD4, 0xD4, 0xD8);
++    SkColor glyph_color = SkColorSetRGB(0x4D, 0x4D, 0x4D);
++
++    if (show_color) {
++      switch (button_type_) {
++        case VIEW_ID_CLOSE_BUTTON:
++          fill_color = is_pressed ? SkColorSetRGB(0xE0, 0x44, 0x3E)
++                                  : SkColorSetRGB(0xFF, 0x5F, 0x56);
++          glyph_color = SkColorSetRGB(0x5A, 0x00, 0x00);
++          break;
++        case VIEW_ID_MINIMIZE_BUTTON:
++          fill_color = is_pressed ? SkColorSetRGB(0xDE, 0xA1, 0x23)
++                                  : SkColorSetRGB(0xFF, 0xBD, 0x2E);
++          glyph_color = SkColorSetRGB(0x7A, 0x45, 0x00);
++          break;
++        case VIEW_ID_MAXIMIZE_BUTTON:
++        case VIEW_ID_RESTORE_BUTTON:
++          fill_color = is_pressed ? SkColorSetRGB(0x1A, 0xAB, 0x29)
++                                  : SkColorSetRGB(0x27, 0xC9, 0x3F);
++          glyph_color = SkColorSetRGB(0x00, 0x52, 0x12);
++          break;
++        default:
++          break;
++      }
++    }
++
++    const gfx::PointF center = bounds_rect.CenterPoint();
++    const float radius = 6.8f * scale;
++
++    cc::PaintFlags fill_flags;
++    fill_flags.setAntiAlias(true);
++    fill_flags.setStyle(cc::PaintFlags::kFill_Style);
++    fill_flags.setColor(fill_color);
++    canvas->DrawCircle(center, radius, fill_flags);
++
++    if (group_hovered) {
++      if (button_type_ == VIEW_ID_CLOSE_BUTTON) {
++        cc::PaintFlags glyph_flags;
++        glyph_flags.setAntiAlias(true);
++        glyph_flags.setStyle(cc::PaintFlags::kStroke_Style);
++        glyph_flags.setStrokeCap(cc::PaintFlags::kRound_Cap);
++        glyph_flags.setStrokeWidth(1.5f * scale);
++        glyph_flags.setColor(glyph_color);
++        const float d = 2.6f * scale;
++        canvas->DrawLine(gfx::PointF(center.x() - d, center.y() - d),
++                         gfx::PointF(center.x() + d, center.y() + d),
++                         glyph_flags);
++        canvas->DrawLine(gfx::PointF(center.x() + d, center.y() - d),
++                         gfx::PointF(center.x() - d, center.y() + d),
++                         glyph_flags);
++      } else if (button_type_ == VIEW_ID_MINIMIZE_BUTTON) {
++        cc::PaintFlags glyph_flags;
++        glyph_flags.setAntiAlias(true);
++        glyph_flags.setStyle(cc::PaintFlags::kStroke_Style);
++        glyph_flags.setStrokeCap(cc::PaintFlags::kRound_Cap);
++        glyph_flags.setStrokeWidth(1.5f * scale);
++        glyph_flags.setColor(glyph_color);
++        const float d = 3.1f * scale;
++        canvas->DrawLine(gfx::PointF(center.x() - d, center.y()),
++                         gfx::PointF(center.x() + d, center.y()), glyph_flags);
++      } else if (button_type_ == VIEW_ID_MAXIMIZE_BUTTON ||
++                 button_type_ == VIEW_ID_RESTORE_BUTTON) {
++        cc::PaintFlags tri_flags;
++        tri_flags.setAntiAlias(true);
++        tri_flags.setStyle(cc::PaintFlags::kFill_Style);
++        tri_flags.setColor(glyph_color);
++        const float s = 3.0f * scale;
++        const float gap = 1.4f * scale;
++
++        const SkPath top_left =
++            SkPathBuilder()
++                .moveTo(center.x() - s, center.y() - s)
++                .lineTo(center.x() + s - gap, center.y() - s)
++                .lineTo(center.x() - s, center.y() + s - gap)
++                .close()
++                .detach();
++        canvas->DrawPath(top_left, tri_flags);
++
++        const SkPath bottom_right =
++            SkPathBuilder()
++                .moveTo(center.x() + s, center.y() + s)
++                .lineTo(center.x() - s + gap, center.y() + s)
++                .lineTo(center.x() + s, center.y() - s + gap)
++                .close()
++                .detach();
++        canvas->DrawPath(bottom_right, tri_flags);
++      }
++    }
++    return;
++  }
++
+   SkColor symbol_color = GetBaseForegroundColor();
+   const SkColor hovered_color =
+       GetColorProvider()->GetColor(kColorCaptionCloseButtonForegroundHovered);
+diff --git a/chrome/browser/ui/views/frame/windows_caption_button.h b/chrome/browser/ui/views/frame/windows_caption_button.h
+index 4f46f5cd83..3e26a145b9 100644
+--- a/chrome/browser/ui/views/frame/windows_caption_button.h
++++ b/chrome/browser/ui/views/frame/windows_caption_button.h
+@@ -33,6 +33,7 @@ class WindowsCaptionButton : public views::Button {
+       const views::SizeBounds& available_size) const override;
+   void OnPaintBackground(gfx::Canvas* canvas) override;
+   void PaintButtonContents(gfx::Canvas* canvas) override;
++  void StateChanged(ButtonState old_state) override;
+ 
+  private:
+   std::unique_ptr<Windows10IconPainter> CreateIconPainter();
+diff --git a/ui/gfx/win/rendering_window_manager.cc b/ui/gfx/win/rendering_window_manager.cc
+index 52e8bdd8e8..ef28d9586b 100644
+--- a/ui/gfx/win/rendering_window_manager.cc
++++ b/ui/gfx/win/rendering_window_manager.cc
+@@ -54,6 +54,9 @@ void RenderingWindowManager::RegisterChild(HWND parent,
+   it->second = child;
+ 
+   ::SetParent(child, parent);
++  if (HANDLE cat_radius = ::GetPropW(parent, L"CatCornerRadiusPx")) {
++    ::SetPropW(child, L"CatCornerRadiusPx", cat_radius);
++  }
+   // Move D3D window behind Chrome's window to avoid losing some messages.
+   ::SetWindowPos(child, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+ }
+diff --git a/ui/gl/dc_layer_tree.cc b/ui/gl/dc_layer_tree.cc
+index 61437d567e..63256be58e 100644
+--- a/ui/gl/dc_layer_tree.cc
++++ b/ui/gl/dc_layer_tree.cc
+@@ -7,6 +7,7 @@
+ #include <d3d11_1.h>
+ #include <dxgi.h>
+ 
++#include <algorithm>
+ #include <utility>
+ 
+ #include "base/check_is_test.h"
+@@ -217,6 +218,75 @@ void DCLayerTree::Initialize(
+   }
+ }
+ 
++void DCLayerTree::SetViewportSize(const gfx::Size& size) {
++  cat_viewport_size_ = size;
++}
++
++bool DCLayerTree::UpdateCatRootRoundedClip() {
++  if (!dcomp_device_ || !dcomp_root_visual_ || !window_) {
++    return false;
++  }
++  int radius_px = static_cast<int>(reinterpret_cast<uintptr_t>(
++      ::GetPropW(window_, L"CatCornerRadiusPx")));
++  if (radius_px <= 0) {
++    HWND parent = ::GetParent(window_);
++    if (parent) {
++      radius_px = static_cast<int>(reinterpret_cast<uintptr_t>(
++          ::GetPropW(parent, L"CatCornerRadiusPx")));
++    }
++  }
++
++  gfx::Size cur_size = cat_viewport_size_;
++  if (cur_size.IsEmpty()) {
++    RECT rc = {};
++    if (::GetClientRect(window_, &rc)) {
++      cur_size = gfx::Size(rc.right - rc.left, rc.bottom - rc.top);
++    }
++  }
++
++  if (radius_px <= 0 || cur_size.IsEmpty()) {
++    if (cat_clip_radius_px_ == 0) {
++      return false;
++    }
++    dcomp_root_visual_->SetClip(nullptr);
++    dcomp_root_visual_->SetBorderMode(DCOMPOSITION_BORDER_MODE_INHERIT);
++    cat_clip_radius_px_ = 0;
++    cat_clip_size_ = gfx::Size();
++    return true;
++  }
++
++  if (radius_px == cat_clip_radius_px_ && cur_size == cat_clip_size_) {
++    return false;
++  }
++
++  Microsoft::WRL::ComPtr<IDCompositionRectangleClip> clip;
++  if (FAILED(dcomp_device_->CreateRectangleClip(&clip)) || !clip) {
++    return false;
++  }
++
++  const float w = static_cast<float>(cur_size.width());
++  const float h = static_cast<float>(cur_size.height());
++  const float r = std::min(static_cast<float>(radius_px), std::min(w, h) * 0.5f);
++  clip->SetLeft(0.0f);
++  clip->SetTop(0.0f);
++  clip->SetRight(w);
++  clip->SetBottom(h);
++  clip->SetTopLeftRadiusX(r);
++  clip->SetTopLeftRadiusY(r);
++  clip->SetTopRightRadiusX(r);
++  clip->SetTopRightRadiusY(r);
++  clip->SetBottomLeftRadiusX(r);
++  clip->SetBottomLeftRadiusY(r);
++  clip->SetBottomRightRadiusX(r);
++  clip->SetBottomRightRadiusY(r);
++
++  dcomp_root_visual_->SetClip(clip.Get());
++  dcomp_root_visual_->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
++  cat_clip_radius_px_ = radius_px;
++  cat_clip_size_ = cur_size;
++  return true;
++}
++
+ base::expected<VideoProcessorWrapper*, CommitError>
+ DCLayerTree::InitializeVideoProcessor(const gfx::Size& input_size,
+                                       const gfx::Size& output_size,
+@@ -714,7 +784,8 @@ DCLayerTree::VisualTree::VisualTree(DCLayerTree* dc_layer_tree)
+ DCLayerTree::VisualTree::~VisualTree() = default;
+ 
+ base::expected<void, CommitError> DCLayerTree::VisualTree::BuildTree(
+-    const std::vector<DCLayerOverlayParams>& overlays) {
++    const std::vector<DCLayerOverlayParams>& overlays,
++    bool force_commit) {
+ #if EXPENSIVE_DCHECKS_ARE_ON()
+   CHECK(std::ranges::is_sorted(overlays, {}, &DCLayerOverlayParams::z_order));
+ #endif
+@@ -877,7 +948,7 @@ base::expected<void, CommitError> DCLayerTree::VisualTree::BuildTree(
+   UMA_HISTOGRAM_COUNTS("GPU.OsCompositor.NumLayersModified",
+                        num_layers_modified);
+ 
+-  if (needs_commit) {
++  if (needs_commit || force_commit) {
+     // Submit any GPU work recorded by `GetSolidColorContent` calls earlier in
+     // the frame, so the queue we pass to `PresentCompositionTextures` already
+     // holds the fences signaling fill completion. No-op for the D3D11 path.
+@@ -1333,8 +1404,9 @@ base::expected<void, CommitError> DCLayerTree::CommitAndClearPendingOverlays(
+     visual_tree_ = std::make_unique<VisualTree>(this);
+   }
+ 
++  const bool cat_clip_changed = UpdateCatRootRoundedClip();
+   const base::expected<void, CommitError> status =
+-      visual_tree_->BuildTree(overlays);
++      visual_tree_->BuildTree(overlays, cat_clip_changed);
+ 
+   ink_renderer_->ReportPointsDrawn();
+ 
+diff --git a/ui/gl/dc_layer_tree.h b/ui/gl/dc_layer_tree.h
+index 01de95cef0..27e104b226 100644
+--- a/ui/gl/dc_layer_tree.h
++++ b/ui/gl/dc_layer_tree.h
+@@ -116,6 +116,9 @@ class GL_EXPORT DCLayerTree {
+   void Initialize(HWND window,
+                   Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device);
+ 
++  void SetViewportSize(const gfx::Size& size);
++  bool UpdateCatRootRoundedClip();
++
+   // Present overlay layers, and perform a direct composition commit if
+   // necessary. Returns true if presentation and commit succeeded.
+   base::expected<void, CommitError> CommitAndClearPendingOverlays(
+@@ -213,7 +216,8 @@ class GL_EXPORT DCLayerTree {
+     // Given overlays, builds or updates this visual tree.
+     // Returns true if commit succeeded.
+     base::expected<void, CommitError> BuildTree(
+-        const std::vector<DCLayerOverlayParams>& overlays);
++        const std::vector<DCLayerOverlayParams>& overlays,
++        bool force_commit = false);
+ 
+     void GetSwapChainVisualInfoForTesting(const gfx::OverlayLayerId& layer_id,
+                                           gfx::Transform* out_transform,
+@@ -538,6 +542,11 @@ class GL_EXPORT DCLayerTree {
+   // CommitAndClearPendingOverlays. At that point the metadata will be moved
+   // to DelegatedInkPointRendererGPU.
+   std::unique_ptr<gfx::DelegatedInkMetadata> pending_delegated_ink_metadata_;
++
++  // Cat Browser custom hardware-anti-aliased DirectComposition rounded clip.
++  gfx::Size cat_viewport_size_;
++  gfx::Size cat_clip_size_;
++  int cat_clip_radius_px_ = 0;
+ };
+ 
+ }  // namespace gl
+diff --git a/ui/gl/dcomp_presenter.cc b/ui/gl/dcomp_presenter.cc
+index c66c1319f2..1fa6be0aa7 100644
+--- a/ui/gl/dcomp_presenter.cc
++++ b/ui/gl/dcomp_presenter.cc
+@@ -178,6 +178,9 @@ bool DCompPresenter::Resize(const gfx::Size& size,
+   }
+ 
+   child_window_.Resize(size);
++  if (layer_tree_) {
++    layer_tree_->SetViewportSize(size);
++  }
+   return true;
+ }
+ 

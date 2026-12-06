@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Cat Privacy Shield",
+  "version": "1.1.0",
+  "description": "Hardens Cat Browser against Geolocation, WebRTC IP leaks, WebGL/Audio fingerprinting, and tracking URL parameters.",
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "cat_privacy_rules",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "shield.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ]
+}

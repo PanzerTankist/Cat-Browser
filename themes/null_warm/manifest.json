@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Null Warm Paper",
+  "version": "1.2.0",
+  "description": "Warm editorial paper light theme for Null Browser.",
+  "theme": {
+    "colors": {
+      "frame": [241, 238, 232],
+      "frame_inactive": [235, 232, 225],
+      "toolbar": [250, 249, 246],
+      "toolbar_button_icon": [40, 38, 34],
+      "toolbar_bottom_separator": [229, 226, 217],
+      "tab_text": [24, 23, 20],
+      "tab_background_text": [118, 114, 106],
+      "background_tab": [241, 238, 232],
+      "omnibox_background": [244, 241, 235],
+      "omnibox_text": [24, 23, 20],
+      "bookmark_text": [74, 71, 64],
+      "ntp_background": [250, 249, 246],
+      "ntp_text": [24, 23, 20]
+    },
+    "tints": {
+      "buttons": [-1, 0.05, 0.16],
+      "frame": [-1, 0.06, 0.93]
+    }
+  }
+}

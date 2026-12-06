@@ -1,0 +1,186 @@
+{
+  "distribution": {
+    "skip_first_run_ui": true,
+    "show_welcome_page": false,
+    "suppress_first_run_default_browser_prompt": true,
+    "suppress_first_run_bubble": true,
+    "do_not_create_desktop_shortcut": true,
+    "do_not_create_quick_launch_shortcut": true,
+    "do_not_create_taskbar_shortcut": true,
+    "do_not_launch_chrome": true,
+    "import_bookmarks": false,
+    "import_history": false,
+    "import_home_page": false,
+    "import_search_engine": false,
+    "make_chrome_default": false,
+    "make_chrome_default_for_user": false,
+    "msi": false,
+    "require_eula": false,
+    "system_level": false,
+    "verbose_logging": false
+  },
+  "first_run_tabs": [
+    "chrome://newtab"
+  ],
+  "homepage": "chrome://newtab",
+  "homepage_is_newtabpage": true,
+  "browser": {
+    "show_home_button": false,
+    "has_seen_welcome_page": true,
+    "check_default_browser": false,
+    "custom_chrome_frame": true,
+    "enable_do_not_track": true,
+    "theme": {
+      "color_scheme2": 1,
+      "is_grayscale2": true,
+      "color_variant2": 2,
+      "follows_system_colors": false
+    }
+  },
+  "vertical_tabs": {
+    "enabled": false,
+    "expand_on_hover": true
+  },
+  "bookmark_bar": {
+    "show_on_all_tabs": false,
+    "show_apps_shortcut": false,
+    "show_tab_groups": false
+  },
+  "session": {
+    "restore_on_startup": 5
+  },
+  "https_only_mode_enabled": true,
+  "https_first_mode_incognito": true,
+  "enable_do_not_track": true,
+  "profile": {
+    "cookie_controls_mode": 1,
+    "password_manager_enabled": false,
+    "password_manager_leak_detection": false,
+    "default_content_setting_values": {
+      "cookies": 1,
+      "notifications": 2,
+      "geolocation": 2,
+      "sensors": 2,
+      "popups": 2,
+      "ads": 2,
+      "idle_detection": 2,
+      "serial_guard": 2,
+      "usb_guard": 2,
+      "bluetooth_guard": 2,
+      "hid_guard": 2,
+      "midi_sysex": 2,
+      "local_fonts": 2,
+      "window_management": 2,
+      "clipboard": 2,
+      "automatic_downloads": 2,
+      "ar": 2,
+      "vr": 2,
+      "anti_abuse": 2
+    }
+  },
+  "dns_over_https": {
+    "mode": "secure",
+    "templates": "https://dns.quad9.net/dns-query"
+  },
+  "proxy": {
+    "mode": "fixed_servers",
+    "server": "socks5://127.0.0.1:9050"
+  },
+  "webrtc": {
+    "ip_handling_policy": "disable_non_proxied_udp",
+    "multiple_routes_enabled": false,
+    "nonproxied_udp_enabled": false
+  },
+  "privacy_sandbox": {
+    "m1": {
+      "topics_enabled": false,
+      "fledge_enabled": false,
+      "ad_measurement_enabled": false,
+      "row_notice_acknowledged": true,
+      "eea_notice_acknowledged": true,
+      "restricted_notice_acknowledged": true
+    }
+  },
+  "safebrowsing": {
+    "enabled": false,
+    "enhanced": false,
+    "scout_reporting_enabled": false
+  },
+  "background_mode": {
+    "enabled": false
+  },
+  "hardware_acceleration_mode": {
+    "enabled": true
+  },
+  "search": {
+    "suggest_enabled": false
+  },
+  "alternate_error_pages": {
+    "enabled": false
+  },
+  "net": {
+    "network_prediction_options": 2
+  },
+  "dns_prefetching": {
+    "enabled": false
+  },
+  "autofill": {
+    "enabled": false,
+    "profile_enabled": false,
+    "credit_card_enabled": false
+  },
+  "payments": {
+    "can_make_payment_enabled": false
+  },
+  "translate": {
+    "enabled": false
+  },
+  "spellcheck": {
+    "use_spelling_service": false
+  },
+  "signin": {
+    "allowed": false,
+    "allowed_on_next_startup": false
+  },
+  "sync": {
+    "disabled": true
+  },
+  "side_panel": {
+    "is_right_aligned": true
+  },
+  "extensions": {
+    "ui": {
+      "developer_mode": true
+    }
+  },
+  "ntp": {
+    "promo_visible": false
+  },
+  "promotions": {
+    "enabled": false
+  },
+  "shopping_list": {
+    "enabled": false
+  },
+  "media_router": {
+    "enable_media_router": false
+  },
+  "download": {
+    "prompt_for_download": false
+  },
+  "performance_tuning": {
+    "high_efficiency_mode": {
+      "state": 1
+    }
+  },
+  "default_search_provider_data": {
+    "template_url_data": {
+      "short_name": "DuckDuckGo",
+      "keyword": "ddg",
+      "url": "https://duckduckgo.com/?q={searchTerms}",
+      "favicon_url": "https://duckduckgo.com/favicon.ico",
+      "safe_for_autoreplace": false,
+      "prepopulate_id": 92
+    }
+  }
+}

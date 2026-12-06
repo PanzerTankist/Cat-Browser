@@ -1,0 +1,65 @@
+Windows Registry Editor Version 5.00
+
+; ============================================================================
+; Null Browser — Windows Chromium Policies (Zero Bloat / Strict Privacy)
+; Применяется к Ungoogled Chromium (ветка Policies\Chromium).
+; ВАЖНО: Все политики ниже работают на обычных (non-AD / домашних) Windows 10/11.
+; Политики DefaultSearchProvider* намеренно НЕ включены сюда, т.к. Chromium
+; на Windows блокирует их без домена AD/MDM — поиск задаётся через initial_preferences.
+; ============================================================================
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Chromium]
+
+; --- Минимализм интерфейса (UI) ---
+"ShowHomeButton"=dword:00000000
+"ShowAppsShortcutInBookmarkBar"=dword:00000000
+"BookmarkBarEnabled"=dword:00000000
+"PromotionalTabsEnabled"=dword:00000000
+"ShowFullUrlsInAddressBar"=dword:00000001
+"LensOverlaySettings"=dword:00000001
+"ShoppingListEnabled"=dword:00000000
+"SideSearchEnabled"=dword:00000000
+"ShowCastIconInToolbar"=dword:00000000
+"EnableMediaRouter"=dword:00000000
+"TranslateEnabled"=dword:00000000
+"UserFeedbackAllowed"=dword:00000000
+"FeedbackSurveysEnabled"=dword:00000000
+
+; --- Приватность и сеть ---
+"HttpsOnlyMode"="force_enabled"
+"WebRtcIPHandling"="disable_non_proxied_udp"
+"BlockThirdPartyCookies"=dword:00000001
+"NetworkPredictionOptions"=dword:00000002
+"SearchSuggestEnabled"=dword:00000000
+"AlternateErrorPagesEnabled"=dword:00000000
+"SpellCheckServiceEnabled"=dword:00000000
+"UrlKeyedAnonymizedDataCollectionEnabled"=dword:00000000
+"MetricsReportingEnabled"=dword:00000000
+"CloudReportingEnabled"=dword:00000000
+"PrivacySandboxPromptEnabled"=dword:00000000
+"PrivacySandboxSiteEnabledAdsEnabled"=dword:00000000
+"PrivacySandboxAdMeasurementEnabled"=dword:00000000
+"PrivacySandboxAdTopicsEnabled"=dword:00000000
+
+; --- Отключение аккаунтов, синхронизации, автозаполнения и фоновых сервисов ---
+"BrowserSignin"=dword:00000000
+"SyncDisabled"=dword:00000001
+"BackgroundModeEnabled"=dword:00000000
+"PasswordManagerEnabled"=dword:00000000
+"AutofillAddressEnabled"=dword:00000000
+"AutofillCreditCardEnabled"=dword:00000000
+"PaymentMethodQueryEnabled"=dword:00000000
+"DefaultBrowserSettingEnabled"=dword:00000000
+
+; --- Разрешения сайтов по умолчанию (2 = Блокировать) ---
+"DefaultNotificationsSetting"=dword:00000002
+"DefaultGeolocationSetting"=dword:00000002
+"DefaultSensorsSetting"=dword:00000002
+"DefaultSerialGuardSetting"=dword:00000002
+"DefaultWebBluetoothGuardSetting"=dword:00000002
+"DefaultWebUsbGuardSetting"=dword:00000002
+"DefaultWebHidGuardSetting"=dword:00000002
+
+; --- Производительность (Memory Saver: Balanced) ---
+"HighEfficiencyModeEnabled"=dword:00000001
+"MemorySaverModeSavings"=dword:00000001

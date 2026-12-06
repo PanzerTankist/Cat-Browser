@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Null</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <style>
+    html, body { background: #FFFFFF; color: #141417; margin: 0; padding: 0; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-surface="paper">
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <svg class="brand-mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="7.5"/>
+        <line x1="6" y1="18" x2="18" y2="6"/>
+      </svg>
+      <span>null</span>
+    </div>
+    <div class="shield-pill" title="Встроенный блокировщик рекламы и трекеров Null Shield">
+      <span class="shield-dot"></span>
+      <span>shield active</span>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <section class="clock-wrap" id="clockWrap" title="Клик — показать/скрыть секунды">
+      <time class="clock" id="clock" datetime="">00:00</time>
+      <div class="date" id="date"></div>
+    </section>
+
+    <form class="command-bar" id="searchForm" autocomplete="off" spellcheck="false">
+      <svg class="search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"/>
+        <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+      </svg>
+      <input
+        type="text"
+        id="searchInput"
+        class="search-input"
+        placeholder="Поиск или URL..."
+        aria-label="Поиск или URL"
+        autofocus
+      >
+      <button type="button" class="engine-chip" id="engineBtn" title="Сменить поисковик (!d / !b / !s)">
+        DuckDuckGo
+      </button>
+    </form>
+
+    <section class="focus-wrap" id="focusWrap">
+      <input
+        type="text"
+        id="focusInput"
+        class="focus-input"
+        placeholder="Фокус на сегодня..."
+        maxlength="96"
+        spellcheck="false"
+      >
+    </section>
+
+    <section class="dock-wrap" id="tilesWrap" aria-label="Быстрые переходы">
+      <div class="dock-grid" id="tilesGrid"></div>
+    </section>
+  </main>
+
+  <div class="corner-dock">
+    <div class="popover" id="settingsPopover" hidden>
+      <div class="popover-title">Интерфейс Null</div>
+      <div class="tone-grid" role="group" aria-label="Палитра">
+        <button type="button" class="tone-btn" data-tone="paper">Белый</button>
+        <button type="button" class="tone-btn" data-tone="warm">Бумага</button>
+        <button type="button" class="tone-btn" data-tone="mist">Туман</button>
+        <button type="button" class="tone-btn" data-tone="graphite">Графит</button>
+      </div>
+      <div class="popover-sep"></div>
+      <label class="switch-row">
+        <span>Верхняя строка</span>
+        <input type="checkbox" id="optTopbar">
+      </label>
+      <label class="switch-row">
+        <span>Часы и дата</span>
+        <input type="checkbox" id="optClock">
+      </label>
+      <label class="switch-row">
+        <span>Строка поиска</span>
+        <input type="checkbox" id="optSearch">
+      </label>
+      <label class="switch-row">
+        <span>Заметка-фокус</span>
+        <input type="checkbox" id="optFocus">
+      </label>
+      <label class="switch-row">
+        <span>Быстрые ярлыки</span>
+        <input type="checkbox" id="optTiles">
+      </label>
+    </div>
+
+    <button type="button" class="fab-btn" id="settingsBtn" title="Настроить интерфейс">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      <span>Вид</span>
+    </button>
+  </div>
+
+  <dialog class="modal" id="linkModal">
+    <form method="dialog" class="modal-form" id="linkModalForm">
+      <h2 class="modal-title">Новый ярлык</h2>
+      <label class="field">
+        <span>Название</span>
+        <input type="text" id="linkName" placeholder="GitHub" maxlength="20" required>
+      </label>
+      <label class="field">
+        <span>URL</span>
+        <input type="text" id="linkUrl" placeholder="https://github.com" required>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelModalBtn">Отмена</button>
+        <button type="submit" class="btn btn-primary">Добавить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

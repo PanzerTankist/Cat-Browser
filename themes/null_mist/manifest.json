@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Null Cool Mist",
+  "version": "1.2.0",
+  "description": "Airy cool mist light theme for Null Browser.",
+  "theme": {
+    "colors": {
+      "frame": [234, 238, 244],
+      "frame_inactive": [227, 232, 239],
+      "toolbar": [246, 248, 251],
+      "toolbar_button_icon": [34, 39, 48],
+      "toolbar_bottom_separator": [222, 227, 235],
+      "tab_text": [18, 22, 29],
+      "tab_background_text": [104, 112, 126],
+      "background_tab": [234, 238, 244],
+      "omnibox_background": [239, 242, 247],
+      "omnibox_text": [18, 22, 29],
+      "bookmark_text": [64, 72, 84],
+      "ntp_background": [245, 246, 248],
+      "ntp_text": [18, 22, 29]
+    },
+    "tints": {
+      "buttons": [-1, 0.08, 0.16],
+      "frame": [-1, 0.1, 0.94]
+    }
+  }
+}

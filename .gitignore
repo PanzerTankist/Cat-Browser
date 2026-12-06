@@ -1,0 +1,26 @@
+# Build artifacts & local caches (keep repo clean)
+.cache/
+cache/
+.tmp/
+dist/
+out/
+*.zip
+*.7z
+*.tar.gz
+*.crx
+*.exe
+*.pdb
+!tools/rcedit-x64.exe
+
+# User test profiles
+UserData/
+profile_dev/
+
+# OS & editor junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/

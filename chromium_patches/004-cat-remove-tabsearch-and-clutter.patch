@@ -1,0 +1,17 @@
+From: Cat Browser Project <dev@catbrowser.local>
+Subject: [PATCH 4/5] Cat UI: Remove Tab Search combo chevron in C++
+
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+index f13a4ea..4c475f5 100644
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+@@ -182,7 +182,8 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+ 
+   BrowserWindowInterface* const browser = browser_view->browser();
+ 
+-  if (browser &&
++  // Cat Browser: Do not mount the top-left Tab Search combo chevron.
++  if (false && browser &&
+       (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
+     combo_button_ = AddChildView(std::make_unique<TabStripComboButton>(
+         browser, TabStripComboButton::Context::kHorizontalTabStrip));

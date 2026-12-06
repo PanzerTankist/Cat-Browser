@@ -1,0 +1,38 @@
+name: Build Cat Browser from C++ Source (Custom Top Bar)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: 'Метка Windows-раннера с 160+ ГБ диска и 32+ ГБ RAM (self-hosted или GitHub Larger Runner)'
+        required: true
+        default: 'self-hosted'
+      ungoogled_tag:
+        description: 'Ветка/тег ungoogled-chromium-windows (например, master или 134.0.6998.88-1.1)'
+        required: false
+        default: 'master'
+
+permissions:
+  contents: write
+
+jobs:
+  compile-custom-chromium:
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Cat Browser repo
+        uses: actions/checkout@v4
+
+      - name: Compile Cat Browser C++ (Custom Floating Tabs & Top Bar)
+        shell: pwsh
+        run: |
+          .\cloud_build\build_in_cloud.ps1 `
+            -WorkDir "${{ runner.temp }}\cat_build" `
+            -UngoogledTag "${{ inputs.ungoogled_tag }}"
+
+      - name: Upload Custom C++ Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatBrowser-CustomUI-win64
+          path: ${{ runner.temp }}\cat_build\CatBrowser-CustomUI-win64.zip
+          retention-days: 14

@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Null Porcelain",
+  "version": "1.2.0",
+  "description": "Signature airy porcelain-white minimalist theme for Null Browser.",
+  "theme": {
+    "colors": {
+      "frame": [239, 239, 242],
+      "frame_inactive": [233, 233, 237],
+      "frame_incognito": [22, 22, 26],
+      "frame_incognito_inactive": [30, 30, 34],
+      "toolbar": [255, 255, 255],
+      "toolbar_button_icon": [34, 34, 38],
+      "toolbar_top_separator": [226, 226, 230],
+      "toolbar_bottom_separator": [236, 236, 240],
+      "toolbar_vertical_separator": [226, 226, 230],
+      "tab_text": [17, 17, 19],
+      "tab_background_text": [110, 110, 120],
+      "tab_background_text_inactive": [140, 140, 150],
+      "tab_background_text_incognito": [161, 161, 170],
+      "tab_background_text_incognito_inactive": [113, 113, 122],
+      "background_tab": [239, 239, 242],
+      "background_tab_inactive": [233, 233, 237],
+      "background_tab_incognito": [22, 22, 26],
+      "background_tab_incognito_inactive": [30, 30, 34],
+      "omnibox_background": [244, 244, 247],
+      "omnibox_text": [17, 17, 19],
+      "bookmark_text": [63, 63, 70],
+      "button_background": [239, 239, 242],
+      "ntp_background": [255, 255, 255],
+      "ntp_text": [17, 17, 19],
+      "ntp_link": [17, 17, 19],
+      "ntp_header": [239, 239, 242]
+    },
+    "tints": {
+      "buttons": [-1, 0, 0.14],
+      "frame": [-1, 0, 0.94],
+      "frame_inactive": [-1, 0, 0.92],
+      "background_tab": [-1, 0, 0.94]
+    },
+    "properties": {
+      "ntp_background_alignment": "center",
+      "ntp_background_repeat": "no-repeat",
+      "ntp_logo_alternate": 0
+    }
+  }
+}

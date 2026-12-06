@@ -1,0 +1,142 @@
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+index c35c985ddf..4dec879b53 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+@@ -111,6 +111,13 @@
+         </a>
+         <div ?hidden="${this.hideBottomMenuSeparator_()}"
+             class="menu-separator"></div>
++        <div role="menuitem" id="catTorToggle" class="cr-nav-menu-item"
++            style="cursor: pointer;"
++            @click="${this.onCatTorToggleClick_}">
++          <cr-icon icon="cr:security"></cr-icon>
++          <span class="menu-label">${this.catTorEnabled_ ? 'Built-in Tor: ON' : 'Built-in Tor: OFF'}</span>
++          <cr-ripple></cr-ripple>
++        </div>
+         <a role="menuitem" id="extensionsLink" class="cr-nav-menu-item"
+             href="chrome://extensions" target="_blank"
+             ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.extensions)}"
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+index 931eefe24e..b8843efc6b 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -85,12 +85,33 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
+       pageVisibility_: {type: Object},
+ 
+       showAiPage_: {type: Boolean},
++
++      catTorEnabled_: {type: Boolean},
+     };
+   }
+ 
+   accessor collapsed: boolean = false;
+   protected accessor pageVisibility_: PageVisibility|undefined = pageVisibility;
+   private accessor showAiPage_: boolean = loadTimeData.getBoolean('showAiPage');
++  protected accessor catTorEnabled_: boolean = true;
++
++  override connectedCallback() {
++    super.connectedCallback();
++    chrome.settingsPrivate.getPref('proxy').then((pref) => {
++      const val = pref?.value as {mode?: string}|undefined;
++      this.catTorEnabled_ = (val?.mode !== 'direct');
++    }).catch(() => {});
++  }
++
++  protected onCatTorToggleClick_(event: Event) {
++    event.preventDefault();
++    event.stopPropagation();
++    this.catTorEnabled_ = !this.catTorEnabled_;
++    const nextVal = this.catTorEnabled_ ?
++        {mode: 'fixed_servers', server: 'socks5://127.0.0.1:9050'} :
++        {mode: 'direct'};
++    chrome.settingsPrivate.setPref('proxy', nextVal).catch(() => {});
++  }
+ 
+   private metricsBrowserProxy_: MetricsBrowserProxy =
+       MetricsBrowserProxyImpl.getInstance();
+diff --git a/components/url_formatter/url_fixer.cc b/components/url_formatter/url_fixer.cc
+index f707431519..43e71f591e 100644
+--- a/components/url_formatter/url_fixer.cc
++++ b/components/url_formatter/url_fixer.cc
+@@ -10,6 +10,7 @@
+ #include <string_view>
+ 
+ #include "base/check_op.h"
++#include "base/command_line.h"
+ #include "base/compiler_specific.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
+@@ -573,6 +574,12 @@ GURL FixupURLInternal(const std::string& text,
+     return GURL();  // Nothing here.
+   }
+ 
++  // Cat Browser: Rewrite cat:// URLs to chrome:// internally.
++  if (base::StartsWith(trimmed, "cat://",
++                       base::CompareCase::INSENSITIVE_ASCII)) {
++    trimmed = "chrome://" + trimmed.substr(6);
++  }
++
+   // Segment the URL.
+   url::Parsed parts;
+   std::string scheme(SegmentURLInternal(&trimmed, &parts));
+@@ -591,6 +598,10 @@ GURL FixupURLInternal(const std::string& text,
+     }
+   }
+ 
++  if (scheme == url::kTraceScheme) {
++    return GURL();
++  }
++
+   // We handle the file scheme separately.
+   if (scheme == url::kFileScheme) {
+     return GURL(parts.scheme.is_valid() ? text : FixupPath(text));
+@@ -636,6 +647,8 @@ GURL FixupURLInternal(const std::string& text,
+                  desired_tld, &url);
+     }
+     if (chrome_url && !parts.host.is_valid()) {
++     if (!base::CommandLine::ForCurrentProcess()->HasSwitch("omnibox-autocomplete-filtering") ||
++         base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII("omnibox-autocomplete-filtering").contains("chrome"))
+       url.append(kChromeUIDefaultHost);
+     }
+     FixupPort(trimmed, parts.port, &url);
+diff --git a/components/url_formatter/url_formatter.cc b/components/url_formatter/url_formatter.cc
+index 2f6cb31790..3d34724eba 100644
+--- a/components/url_formatter/url_formatter.cc
++++ b/components/url_formatter/url_formatter.cc
+@@ -10,6 +10,7 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/command_line.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/no_destructor.h"
+ #include "base/numerics/safe_conversions.h"
+@@ -317,6 +318,13 @@ IDNConversionResult IDNToUnicodeWithAdjustmentsImpl(
+   host16.reserve(host.length());
+   host16.insert(host16.end(), host.begin(), host.end());
+ 
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("force-punycode-hostnames")) {
++    // Leave as punycode.
++    IDNConversionResult result;
++    result.result = host16;
++    return result;
++  }
++
+   // Compute the top level domain to be used in spoof checks later.
+   std::string_view top_level_domain;
+   std::u16string top_level_domain_unicode;
+@@ -627,6 +635,14 @@ std::u16string FormatUrlWithAdjustments(
+   url_string.insert(url_string.end(), spec.begin(), spec.begin() + scheme_size);
+   new_parsed->scheme = parsed.scheme;
+ 
++  // Cat Browser: Display chrome:// as cat:// in omnibox and UI.
++  if (base::StartsWith(url_string, u"chrome://",
++                       base::CompareCase::INSENSITIVE_ASCII)) {
++    url_string.replace(0, 6, u"cat");
++    new_parsed->scheme.len = 3;
++    adjustments->emplace_back(0, 6, 3);
++  }
++
+   // Username & password.
+   if (((format_types & kFormatUrlOmitUsernamePassword) != 0) ||
+       ((format_types & kFormatUrlTrimAfterHost) != 0)) {

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Null Graphite",
+  "version": "1.2.0",
+  "description": "Strict obsidian-graphite dark theme for Null Browser (#0D0D0F / #16161A).",
+  "theme": {
+    "colors": {
+      "frame": [22, 22, 26],
+      "frame_inactive": [16, 16, 19],
+      "toolbar": [13, 13, 15],
+      "toolbar_button_icon": [228, 228, 231],
+      "toolbar_bottom_separator": [39, 39, 42],
+      "tab_text": [255, 255, 255],
+      "tab_background_text": [161, 161, 170],
+      "background_tab": [22, 22, 26],
+      "omnibox_background": [24, 24, 29],
+      "omnibox_text": [228, 228, 231],
+      "bookmark_text": [228, 228, 231],
+      "ntp_background": [13, 13, 15],
+      "ntp_text": [228, 228, 231]
+    },
+    "tints": {
+      "buttons": [-1, 0, 0.9],
+      "frame": [-1, 0, 0.08]
+    }
+  }
+}

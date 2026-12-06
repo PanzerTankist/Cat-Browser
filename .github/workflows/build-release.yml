@@ -1,0 +1,50 @@
+name: Build Cat Browser (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      chromium_version:
+        description: 'Тег релиза ungoogled-chromium-windows (или "latest")'
+        required: false
+        default: 'latest'
+      search_engine:
+        description: 'Поисковик по умолчанию (duckduckgo | brave)'
+        required: false
+        default: 'duckduckgo'
+  schedule:
+    - cron: '0 4 * * 0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Cat Browser
+        uses: actions/checkout@v4
+
+      - name: Run Cat Browser Build
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          .\scripts\build.ps1 `
+            -Version "${{ inputs.chromium_version || 'latest' }}" `
+            -Architecture x64 `
+            -SearchEngine "${{ inputs.search_engine || 'duckduckgo' }}"
+
+      - name: Archive Portable Build
+        shell: pwsh
+        run: |
+          $meta = Get-Content "dist/CatBrowser/cat_build.json" | ConvertFrom-Json
+          $zipName = "CatBrowser-$($meta.upstream_release)-win64-portable.zip"
+          Compress-Archive -Path "dist/CatBrowser/*" -DestinationPath "dist/$zipName" -CompressionLevel Optimal
+          echo "ARTIFACT_NAME=$zipName" >> $env:GITHUB_ENV
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: dist/${{ env.ARTIFACT_NAME }}
+          retention-days: 14

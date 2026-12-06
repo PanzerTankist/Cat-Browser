@@ -1,0 +1,50 @@
+From: Cat Browser Project <dev@catbrowser.local>
+Subject: [PATCH 1/5] Cat UI: Detached floating squircle pill tabs
+
+diff --git a/chrome/browser/ui/tabs/tab_style.cc b/chrome/browser/ui/tabs/tab_style.cc
+index 52d26ae..00e0e01 100644
+--- a/chrome/browser/ui/tabs/tab_style.cc
++++ b/chrome/browser/ui/tabs/tab_style.cc
+@@ -19,9 +19,10 @@ namespace {
+ 
+ // Thickness in DIPs of the separator painted on the left and right edges of
+ // the tab.
+-constexpr int kSeparatorThickness = 2;
+-constexpr int kSeparatorHorizontalMargin = 2;
+-constexpr int kSeparatorHeight = 16;
++// Cat Browser: Clean floating tabs with no vertical divider lines.
++constexpr int kSeparatorThickness = 0;
++constexpr int kSeparatorHorizontalMargin = 3;
++constexpr int kSeparatorHeight = 0;
+ 
+ 
+ // The standard tab width is 232 DIP, excluding separators and overlap.
+@@ -99,7 +100,8 @@ int TabStyle::GetTopCornerRadius() const {
+ }
+ 
+ int TabStyle::GetBottomCornerRadius() const {
+-  return 12;
++  // Cat Browser: Symmetric 10dp floating pill corner radius.
++  return 10;
+ }
+ 
+ int TabStyle::GetBottomExtensionWidth() const {
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+index 9cff104..feae637 100644
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -87,9 +87,12 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+                                    tab_style()->GetSeparatorSize().width()) *
+                                   scale;
+ 
+-  // Selected, hover, and inactive tab fills are a detached squarcle tab.
++  // Cat Browser: Render ALL tabs (including active fill/border) as detached floating squircle pills.
+   if (path_type == TabStyle::PathType::kHighlight ||
+-      path_type == TabStyle::PathType::kHitTest) {
++      path_type == TabStyle::PathType::kHitTest ||
++      path_type == TabStyle::PathType::kFill ||
++      path_type == TabStyle::PathType::kBorder ||
++      path_type == TabStyle::PathType::kInteriorClip) {
+     float top_left_corner_radius = content_corner_radius;
+     float top_right_corner_radius = content_corner_radius;
+     float bottom_left_corner_radius = content_corner_radius;

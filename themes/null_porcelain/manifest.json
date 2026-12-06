@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Null Porcelain",
+  "version": "1.2.0",
+  "description": "Crisp porcelain-white monochrome theme for Null Browser.",
+  "theme": {
+    "colors": {
+      "frame": [240, 240, 243],
+      "frame_inactive": [234, 234, 238],
+      "toolbar": [255, 255, 255],
+      "toolbar_button_icon": [32, 32, 36],
+      "toolbar_bottom_separator": [234, 234, 238],
+      "tab_text": [17, 17, 19],
+      "tab_background_text": [110, 110, 120],
+      "background_tab": [240, 240, 243],
+      "omnibox_background": [244, 244, 247],
+      "omnibox_text": [17, 17, 19],
+      "bookmark_text": [63, 63, 70],
+      "ntp_background": [255, 255, 255],
+      "ntp_text": [17, 17, 19]
+    },
+    "tints": {
+      "buttons": [-1, 0, 0.14],
+      "frame": [-1, 0, 0.94]
+    }
+  }
+}

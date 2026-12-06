@@ -1,0 +1,39 @@
+# ============================================================================
+# Cat Browser — Production Chromium GN Build Arguments (Windows x64)
+# Совместимо с базой ungoogled-chromium-windows
+# ============================================================================
+
+target_os = "win"
+target_cpu = "x64"
+
+# Релизная оптимизированная сборка без тяжёлых отладочных символов (экономит ~40 ГБ)
+is_official_build = true
+is_debug = false
+dcheck_always_on = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+chrome_pgo_phase = 0
+use_thin_lto = false
+
+# Брендинг и отключение телеметрии Google
+is_chrome_branded = false
+use_official_google_api_keys = false
+google_api_key = ""
+google_default_client_id = ""
+google_default_client_secret = ""
+enable_reporting = false
+enable_remoting = false
+enable_widevine = true
+enable_mdns = false
+enable_service_discovery = false
+safe_browsing_mode = 0
+
+# Медиакодеки (H.264 / AAC / MP4 для YouTube, Twitch и стримов)
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# Оптимизация размера и скорости сборки
+exclude_unwind_tables = true
+enable_stripping = true
+enable_rust = true

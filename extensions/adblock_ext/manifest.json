@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Cat Shield",
+  "version": "1.0.0",
+  "description": "Zero-overhead native declarativeNetRequest ad and tracker blocker for Cat Browser.",
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "null_shield_core",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}

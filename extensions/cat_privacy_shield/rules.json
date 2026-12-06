@@ -1,0 +1,73 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        { "header": "Sec-GPC", "operation": "set", "value": "1" },
+        { "header": "DNT", "operation": "set", "value": "1" },
+        { "header": "X-Client-Data", "operation": "remove" },
+        { "header": "Ping-From", "operation": "remove" },
+        { "header": "Ping-To", "operation": "remove" }
+      ]
+    },
+    "condition": {
+      "urlFilter": "*",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "xmlhttprequest",
+        "script",
+        "image",
+        "stylesheet",
+        "media",
+        "font",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 2,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": [
+              "utm_source",
+              "utm_medium",
+              "utm_campaign",
+              "utm_term",
+              "utm_content",
+              "utm_id",
+              "utm_source_platform",
+              "fbclid",
+              "gclid",
+              "dclid",
+              "gbraid",
+              "wbraid",
+              "yclid",
+              "ysclid",
+              "mc_cid",
+              "mc_eid",
+              "igshid",
+              "msclkid",
+              "ttclid",
+              "twclid",
+              "_hsenc",
+              "_hsmi",
+              "ref_src",
+              "mkt_tok"
+            ]
+          }
+        }
+      }
+    },
+    "condition": {
+      "urlFilter": "*",
+      "resourceTypes": ["main_frame"]
+    }
+  }
+]

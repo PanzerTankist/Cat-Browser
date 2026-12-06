@@ -1,0 +1,567 @@
+:root {
+  --bg: #FFFFFF;
+  --surface: #F4F4F6;
+  --surface-hover: #EAEAEF;
+  --card: #FFFFFF;
+  --border: #E5E5EA;
+  --border-strong: #D2D2DC;
+  --border-focus: #141417;
+  --focus-ring: rgba(20, 20, 23, 0.07);
+  --text: #141417;
+  --text-soft: #52525B;
+  --muted: #8E8E99;
+  --accent: #141417;
+  --accent-fg: #FFFFFF;
+  --dot: #10B981;
+  --shadow: 0 2px 14px rgba(0, 0, 0, 0.035);
+  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.09);
+  --font: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+body[data-surface="warm"] {
+  --bg: #FAF9F6;
+  --surface: #F1EFEA;
+  --surface-hover: #E7E4DC;
+  --card: #FFFFFF;
+  --border: #E5E2D9;
+  --border-strong: #D3CFC3;
+}
+
+body[data-surface="mist"] {
+  --bg: #F5F6F8;
+  --surface: #EBEDF2;
+  --surface-hover: #E0E3EB;
+  --card: #FFFFFF;
+  --border: #DFE2EA;
+  --border-strong: #CBD0DC;
+}
+
+body[data-surface="graphite"] {
+  --bg: #0D0D0F;
+  --surface: #16161A;
+  --surface-hover: #202027;
+  --card: #141418;
+  --border: #26262C;
+  --border-strong: #34343D;
+  --border-focus: #A1A1AA;
+  --focus-ring: rgba(255, 255, 255, 0.07);
+  --text: #F4F4F5;
+  --text-soft: #A1A1AA;
+  --muted: #71717A;
+  --accent: #FFFFFF;
+  --accent-fg: #0D0D0F;
+  --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* --- Тихая верхняя строка Null --- */
+.topbar {
+  position: fixed;
+  top: 20px;
+  left: 26px;
+  right: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+  color: var(--muted);
+}
+
+.brand-mark {
+  opacity: 0.85;
+}
+
+.shield-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+}
+
+.shield-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+/* --- Центральная сцена --- */
+.stage {
+  width: 100%;
+  max-width: 580px;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+  transform: translateY(-2vh);
+}
+
+/* --- Архитектурные часы --- */
+.clock-wrap {
+  text-align: center;
+  cursor: pointer;
+}
+
+.clock {
+  display: block;
+  font-size: clamp(3.1rem, 6.2vw, 4.3rem);
+  font-weight: 250;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  margin-top: 9px;
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  color: var(--muted);
+}
+
+/* --- Командная строка поиска --- */
+.command-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 8px 0 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.command-bar:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--focus-ring), var(--shadow);
+}
+
+.search-ico {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.search-input {
+  flex: 1 1 auto;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.95rem;
+}
+
+.search-input::placeholder {
+  color: var(--muted);
+}
+
+.engine-chip {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-soft);
+  font-family: var(--font);
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.engine-chip:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* --- Строка фокуса --- */
+.focus-wrap {
+  width: 100%;
+  max-width: 420px;
+}
+
+.focus-input {
+  width: 100%;
+  text-align: center;
+  border: none;
+  border-bottom: 1px solid transparent;
+  outline: none;
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font);
+  font-size: 0.86rem;
+  padding: 6px 8px;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.focus-input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.focus-input:focus {
+  color: var(--text);
+  border-bottom-color: var(--border-strong);
+}
+
+/* --- Док быстрых ярлыков --- */
+.dock-wrap {
+  width: 100%;
+}
+
+.dock-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tile {
+  position: relative;
+  width: 86px;
+  padding: 12px 8px 10px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--text-soft);
+  cursor: pointer;
+  font-family: var(--font);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease, color 140ms ease;
+}
+
+.tile:hover {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.tile-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.tile-add {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+}
+
+.tile-add .tile-icon {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+}
+
+.tile-label {
+  max-width: 72px;
+  font-size: 0.75rem;
+  font-weight: 450;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile-key {
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  font-size: 0.62rem;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.tile:hover .tile-key {
+  opacity: 0.7;
+}
+
+.tile-remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-hover);
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tile:hover .tile-remove {
+  display: inline-flex;
+}
+
+.tile-remove:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* --- Кнопка настройки в углу --- */
+.corner-dock {
+  position: fixed;
+  right: 22px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.fab-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-soft);
+  font-family: var(--font);
+  font-size: 0.76rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.fab-btn:hover {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.popover {
+  width: 244px;
+  padding: 15px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.popover[hidden] {
+  display: none;
+}
+
+.popover-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tone-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.tone-btn {
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font-family: var(--font);
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tone-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.popover-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.switch-row input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* --- Модальное окно --- */
+.modal {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  width: min(350px, 92vw);
+  box-shadow: var(--shadow-pop);
+}
+
+.modal::backdrop {
+  background: rgba(15, 15, 18, 0.22);
+  backdrop-filter: blur(2px);
+}
+
+.modal-form {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-soft);
+}
+
+.field input {
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.field input:focus {
+  border-color: var(--border-focus);
+  background: var(--card);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-family: var(--font);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-soft);
+}
+
+.btn-ghost:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
