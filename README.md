@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/cat-browser.png" alt="Cat Browser Preview" width="760" />
+  <img src="assets/screenshots/cat-browser.jpg" alt="Cat Browser Preview" width="760" />
 </p>
 
 ---
