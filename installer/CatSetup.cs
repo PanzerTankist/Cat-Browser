@@ -69,7 +69,7 @@ internal sealed class SubStream : Stream
 internal static class CatSetup
 {
     private const string MagicFooter = "CATSFX01";
-    private const string AppVersion = "1.0.0";
+    private const string AppVersion = "1.1.0";
 
     [DllImport("shell32.dll")]
     private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
@@ -120,12 +120,17 @@ internal static class CatSetup
         EnableHighDpi();
 
         bool silent = false;
+        bool relaunch = false;
         foreach (string a in args)
         {
             if (a.Equals("/S", StringComparison.OrdinalIgnoreCase) ||
                 a.Equals("--silent", StringComparison.OrdinalIgnoreCase))
             {
                 silent = true;
+            }
+            else if (a.Equals("--relaunch", StringComparison.OrdinalIgnoreCase))
+            {
+                relaunch = true;
             }
         }
 
@@ -134,6 +139,11 @@ internal static class CatSetup
             try
             {
                 RunInstall(true, null);
+                if (relaunch)
+                {
+                    string exe = Path.Combine(InstallDir, "CatBrowser.exe");
+                    if (File.Exists(exe)) Process.Start(exe);
+                }
             }
             catch
             {
@@ -166,7 +176,7 @@ internal static class CatSetup
         };
 
         log(4, "Closing running Cat Browser processes...");
-        foreach (string procName in new[] { "cat", "CatBrowser", "CatWelcome", "tor" })
+        foreach (string procName in new[] { "cat", "CatBrowser", "CatWelcome", "CatUpdater", "tor" })
         {
             foreach (Process p in Process.GetProcessesByName(procName))
             {
@@ -247,6 +257,7 @@ internal static class CatSetup
             primaryExe, targetDir, "Cat Browser — minimal, fast and private browser");
 
         log(94, "Registering Cat Browser in Windows...");
+        try { File.WriteAllText(Path.Combine(targetDir, "cat_version.txt"), AppVersion, new UTF8Encoding(false)); } catch { }
         RegisterWindowsDefaultBrowser(targetDir, primaryExe);
         RegisterUninstaller(targetDir, primaryExe);
 

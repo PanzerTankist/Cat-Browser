@@ -6,3 +6,4 @@
 006-cat-scheme-and-tor-settings.patch
 007-cat-macos-buttons-and-dcomp-corners.patch
 008-cat-hide-managed-ui.patch
+009-cat-builtin-updater.patch

@@ -192,6 +192,24 @@ internal static class CatLauncher
             psi.UseShellExecute = false;
 
             Process browserProc = Process.Start(psi);
+
+            // Тихая фоновая проверка обновлений через GitHub Releases (не чаще раза в 12ч, 0ms задержки старта)
+            try
+            {
+                string updaterExe = Path.Combine(baseDir, "CatUpdater.exe");
+                if (File.Exists(updaterExe))
+                {
+                    ProcessStartInfo upsi = new ProcessStartInfo();
+                    upsi.FileName = updaterExe;
+                    upsi.Arguments = "--silent";
+                    upsi.WorkingDirectory = baseDir;
+                    upsi.UseShellExecute = false;
+                    upsi.CreateNoWindow = true;
+                    Process.Start(upsi);
+                }
+            }
+            catch { }
+
             // tor.exe остаётся тёплым в фоне (~15 МБ ОЗУ, 0% CPU) —
             // благодаря этому все следующие запуски Cat Browser мгновенные (0 сек ожидания).
             return 0;

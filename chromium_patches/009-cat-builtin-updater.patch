@@ -1,0 +1,136 @@
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+index c35c985ddf..8f37772439 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+@@ -111,6 +111,13 @@
+         </a>
+         <div ?hidden="${this.hideBottomMenuSeparator_()}"
+             class="menu-separator"></div>
++        <div role="menuitem" id="catTorToggle" class="cr-nav-menu-item"
++            style="cursor: pointer;"
++            @click="${this.onCatTorToggleClick_}">
++          <cr-icon icon="cr:security"></cr-icon>
++          <span class="menu-label">${this.catTorEnabled_ ? 'Built-in Tor: ON' : 'Built-in Tor: OFF'}</span>
++          <cr-ripple></cr-ripple>
++        </div>
+         <a role="menuitem" id="extensionsLink" class="cr-nav-menu-item"
+             href="chrome://extensions" target="_blank"
+             ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.extensions)}"
+@@ -127,6 +134,13 @@
+           <span class="menu-label">$i18n{aboutPageTitle}</span>
+           <cr-ripple></cr-ripple>
+         </a>
++        <div role="menuitem" id="catCheckUpdates" class="cr-nav-menu-item"
++            style="cursor: pointer;"
++            @click="${this.onCatCheckUpdatesClick_}">
++          <cr-icon icon="settings:restart-alt"></cr-icon>
++          <span class="menu-label">Check for updates</span>
++          <cr-ripple></cr-ripple>
++        </div>
+       </cr-menu-selector>
+     </div>
+ 
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+index 931eefe24e..ccafc4f446 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -85,12 +85,33 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
+       pageVisibility_: {type: Object},
+ 
+       showAiPage_: {type: Boolean},
++
++      catTorEnabled_: {type: Boolean},
+     };
+   }
+ 
+   accessor collapsed: boolean = false;
+   protected accessor pageVisibility_: PageVisibility|undefined = pageVisibility;
+   private accessor showAiPage_: boolean = loadTimeData.getBoolean('showAiPage');
++  protected accessor catTorEnabled_: boolean = true;
++
++  override connectedCallback() {
++    super.connectedCallback();
++    chrome.settingsPrivate.getPref('proxy').then((pref) => {
++      const val = pref?.value as {mode?: string}|undefined;
++      this.catTorEnabled_ = (val?.mode !== 'direct');
++    }).catch(() => {});
++  }
++
++  protected onCatTorToggleClick_(event: Event) {
++    event.preventDefault();
++    event.stopPropagation();
++    this.catTorEnabled_ = !this.catTorEnabled_;
++    const nextVal = this.catTorEnabled_ ?
++        {mode: 'fixed_servers', server: 'socks5://127.0.0.1:9050'} :
++        {mode: 'direct'};
++    chrome.settingsPrivate.setPref('proxy', nextVal).catch(() => {});
++  }
+ 
+   private metricsBrowserProxy_: MetricsBrowserProxy =
+       MetricsBrowserProxyImpl.getInstance();
+@@ -168,6 +189,12 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
+         'SettingsMenu_ExtensionsLinkClicked');
+   }
+ 
++  protected onCatCheckUpdatesClick_(e: Event) {
++    e.preventDefault();
++    e.stopPropagation();
++    chrome.send('catCheckForUpdates');
++  }
++
+   protected onAutofillClick_() {
+     this.metricsBrowserProxy_.recordAutofillSettingsReferrer(
+         'Autofill.YourSavedInfoSettingsPage.VisitReferrer',
+diff --git a/chrome/browser/ui/webui/settings/about_handler.cc b/chrome/browser/ui/webui/settings/about_handler.cc
+index 2f0eca6dc9..1923153543 100644
+--- a/chrome/browser/ui/webui/settings/about_handler.cc
++++ b/chrome/browser/ui/webui/settings/about_handler.cc
+@@ -18,6 +18,8 @@
+ #include "base/location.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
++#include "base/path_service.h"
++#include "base/process/launch.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+@@ -307,6 +309,10 @@ void AboutHandler::RegisterMessages() {
+       "refreshUpdateStatus",
+       base::BindRepeating(&AboutHandler::HandleRefreshUpdateStatus,
+                           base::Unretained(this)));
++  web_ui()->RegisterMessageCallback(
++      "catCheckForUpdates",
++      base::BindRepeating(&AboutHandler::HandleCatCheckForUpdates,
++                          base::Unretained(this)));
+   web_ui()->RegisterMessageCallback(
+       "openFeedbackDialog",
+       base::BindRepeating(&AboutHandler::HandleOpenFeedbackDialog,
+@@ -493,6 +499,16 @@ void AboutHandler::HandleRefreshUpdateStatus(const base::ListValue& args) {
+   RefreshUpdateStatus();
+ }
+ 
++void AboutHandler::HandleCatCheckForUpdates(const base::ListValue& args) {
++  base::FilePath exe_dir;
++  if (base::PathService::Get(base::DIR_EXE, &exe_dir)) {
++    base::FilePath updater =
++        exe_dir.Append(FILE_PATH_LITERAL("CatUpdater.exe"));
++    base::CommandLine cmd(updater);
++    base::LaunchProcess(cmd, base::LaunchOptions());
++  }
++}
++
+ void AboutHandler::RefreshUpdateStatus() {
+ // On Chrome OS, do not check for an update automatically.
+ #if BUILDFLAG(IS_CHROMEOS)
+diff --git a/chrome/browser/ui/webui/settings/about_handler.h b/chrome/browser/ui/webui/settings/about_handler.h
+index d9b2085047..d2bc6c59bd 100644
+--- a/chrome/browser/ui/webui/settings/about_handler.h
++++ b/chrome/browser/ui/webui/settings/about_handler.h
+@@ -66,6 +66,7 @@ class AboutHandler : public settings::SettingsPageUIHandler,
+   // update status. On other platforms, it will request and perform an update
+   // (if one is available).
+   void HandleRefreshUpdateStatus(const base::ListValue& args);
++  void HandleCatCheckForUpdates(const base::ListValue& args);
+   void RefreshUpdateStatus();
+ 
+ #if BUILDFLAG(IS_MAC)

@@ -54,9 +54,9 @@ if (Test-Path $TmpDir) { Remove-Item $TmpDir -Recurse -Force }
 New-Item -ItemType Directory -Path $TmpDir -Force | Out-Null
 
 # ---------------------------------------------------------------------------
-# 1. Компиляция деинсталлятора Uninstall-CatBrowser.exe прямо в папку сборки
+# 1. Компиляция деинсталлятора, лаунчера и встроенного апдейтера прямо в сборку
 # ---------------------------------------------------------------------------
-Write-Host "`n[CAT SETUP] 1/4 Компиляция деинсталлятора Uninstall-CatBrowser.exe..." -ForegroundColor Cyan
+Write-Host "`n[CAT SETUP] 1/4 Компиляция CatBrowser.exe, CatUpdater.exe и Uninstall-CatBrowser.exe..." -ForegroundColor Cyan
 $uninstCs  = Join-Path $InstallerDir "CatUninstall.cs"
 $uninstExe = Join-Path $SourceDir "Uninstall-CatBrowser.exe"
 
@@ -72,6 +72,42 @@ $uninstArgs = @(
 )
 & $CscPath @uninstArgs
 if ($LASTEXITCODE -ne 0) { throw "Ошибка компиляции CatUninstall.cs ($LASTEXITCODE)" }
+
+$launcherCs  = Join-Path $RepoRoot "src\CatLauncher.cs"
+$launcherExe = Join-Path $SourceDir "CatBrowser.exe"
+if (Test-Path $launcherCs) {
+    $launcherArgs = @(
+        "/nologo",
+        "/target:winexe",
+        "/optimize+",
+        "/win32icon:$IconPath",
+        "/out:$launcherExe",
+        $launcherCs
+    )
+    & $CscPath @launcherArgs
+    if ($LASTEXITCODE -ne 0) { throw "Ошибка компиляции CatLauncher.cs ($LASTEXITCODE)" }
+}
+
+$updaterCs  = Join-Path $RepoRoot "src\CatUpdater.cs"
+$updaterExe = Join-Path $SourceDir "CatUpdater.exe"
+if (Test-Path $updaterCs) {
+    $updaterArgs = @(
+        "/nologo",
+        "/target:winexe",
+        "/optimize+",
+        "/r:System.Windows.Forms.dll",
+        "/r:System.Drawing.dll",
+        "/win32icon:$IconPath",
+        "/win32manifest:$ManifestPath",
+        "/resource:$LogoPngPath,cat_logo.png",
+        "/out:$updaterExe",
+        $updaterCs
+    )
+    & $CscPath @updaterArgs
+    if ($LASTEXITCODE -ne 0) { throw "Ошибка компиляции CatUpdater.cs ($LASTEXITCODE)" }
+}
+
+[System.IO.File]::WriteAllText((Join-Path $SourceDir "cat_version.txt"), "1.1.0", (New-Object System.Text.UTF8Encoding($false)))
 
 # ---------------------------------------------------------------------------
 # 2. Компиляция GUI SFX-загрузчика CatSetupStub.exe
