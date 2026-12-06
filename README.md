@@ -21,7 +21,7 @@
 ---
 
 <!-- Замени путь на актуальный скриншот браузера -->
-![Cat Browser Preview](assets/preview.png)
+![Cat Browser Preview](assets/preview.jpg)
 
 ## Why Cat Browser?
 
