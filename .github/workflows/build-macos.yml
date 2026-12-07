@@ -40,6 +40,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          sed -i '' 's/\r$//' scripts/build_macos.sh
           chmod +x scripts/build_macos.sh
           bash scripts/build_macos.sh
 
