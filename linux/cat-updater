@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""
+Cat Browser Linux Updater (zero telemetry — queries GitHub Releases API directly).
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+REPO_API = "https://api.github.com/repos/PanzerTankist/Cat-Browser/releases/latest"
+THROTTLE_SECONDS = 12 * 3600
+
+
+def parse_semver(raw: str):
+    clean = raw.strip().lstrip("vV").split("-")[0]
+    parts = clean.split(".")
+    nums = []
+    for i in range(3):
+        try:
+            nums.append(int(parts[i]) if i < len(parts) else 0)
+        except ValueError:
+            nums.append(0)
+    return tuple(nums)
+
+
+def get_installed_version() -> str:
+    ver_file = Path(__file__).resolve().parent / "cat_version.txt"
+    if ver_file.is_file():
+        v = ver_file.read_text(encoding="utf-8").strip().lstrip("vV")
+        if v:
+            return v
+    return "1.1.0"
+
+
+def check_throttle(stamp_file: Path) -> bool:
+    try:
+        if stamp_file.is_file():
+            last = float(stamp_file.read_text(encoding="utf-8").strip())
+            if time.time() - last < THROTTLE_SECONDS:
+                return False
+    except Exception:
+        pass
+    return True
+
+
+def record_check(stamp_file: Path) -> None:
+    try:
+        stamp_file.parent.mkdir(parents=True, exist_ok=True)
+        stamp_file.write_text(str(time.time()), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def fetch_latest():
+    req = urllib.request.Request(
+        REPO_API,
+        headers={
+            "User-Agent": "Cat-Browser-Updater-Linux/1.1",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def main():
+    silent = "--silent" in sys.argv
+    config_dir = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "cat-browser"
+    stamp_file = config_dir / "last_update_check"
+
+    if silent and not check_throttle(stamp_file):
+        return 0
+
+    current = get_installed_version()
+    record_check(stamp_file)
+
+    try:
+        data = fetch_latest()
+    except Exception as exc:
+        if not silent:
+            print(f"[Cat Browser] Update check failed: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
+    tag = str(data.get("tag_name", "")).strip()
+    remote = tag.lstrip("vV")
+    html_url = data.get("html_url", "https://github.com/PanzerTankist/Cat-Browser/releases/latest")
+
+    if remote and parse_semver(remote) > parse_semver(current):
+        msg = f"Cat Browser v{remote} is available (installed: v{current}).\nDownload: {html_url}"
+        if silent:
+            if shutil.which("notify-send"):
+                subprocess.run(
+                    ["notify-send", "Cat Browser Update Available", f"Version v{remote} is ready on GitHub Releases."],
+                    check=False,
+                )
+        else:
+            print(msg)
+    else:
+        if not silent:
+            print(f"Cat Browser v{current} is up to date.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
