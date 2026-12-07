@@ -3,6 +3,7 @@
   "flags": [
     "--lang=en-US",
     "--show-avatar-button=never",
+    "--extension-mime-request-handling=always-prompt-for-install",
     "--hide-crashed-bubble",
     "--disable-search-engine-collection",
     "--disable-search-engine-choice-screen",

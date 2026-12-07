@@ -111,6 +111,7 @@ fi
 CHROME_FLAGS=(
   "--user-data-dir=$CONFIG_DIR"
   "--ozone-platform-hint=auto"
+  "--extension-mime-request-handling=always-prompt-for-install"
   "--no-default-browser-check"
   "--disable-background-networking"
   "--disable-component-update"

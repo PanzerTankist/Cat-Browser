@@ -7,8 +7,9 @@ set -euo pipefail
 #   - dist/linux/cat-browser_<VER>_amd64.deb
 #   - dist/linux/CatBrowser-<VER>-linux-x86_64.tar.gz
 
-APP_VERSION="${APP_VERSION:-1.1.0}"
+APP_VERSION="${APP_VERSION:-1.2.0}"
 TOR_VERSION="${TOR_VERSION:-16.0.3}"
+BUILD_FORMATS="${BUILD_FORMATS:-deb}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 CACHE_DIR="$REPO_ROOT/.cache/linux"
@@ -104,7 +105,29 @@ echo "[4/6] Applying Cat Browser config, extensions, and native New Tab / logos.
 cp "$REPO_ROOT/config/initial_preferences" "$STAGE/initial_preferences"
 mkdir -p "$STAGE/extensions"
 [ -d "$REPO_ROOT/extensions/cat_privacy_shield" ] && cp -a "$REPO_ROOT/extensions/cat_privacy_shield" "$STAGE/extensions/"
-[ -d "$REPO_ROOT/extensions/adblock_ext" ] && cp -a "$REPO_ROOT/extensions/adblock_ext" "$STAGE/extensions/"
+# Bundle full uBlock Origin (MV2)
+UBO_ZIP="$CACHE_DIR/ublock_mv2.zip"
+if [ ! -f "$UBO_ZIP" ]; then
+  echo "  -> Downloading latest full uBlock Origin (MV2)..."
+  UBO_URL="$(python3 - <<'PY'
+import json, urllib.request
+req = urllib.request.Request("https://api.github.com/repos/gorhill/uBlock/releases/latest", headers={"User-Agent": "Cat-Browser-Builder/1.2"})
+with urllib.request.urlopen(req, timeout=20) as r:
+    rel = json.loads(r.read().decode("utf-8"))
+for a in rel.get("assets", []):
+    if a.get("name", "").endswith("chromium.zip"):
+        print(a["browser_download_url"])
+        break
+PY
+)"
+  curl -fL --progress-bar "$UBO_URL" -o "$UBO_ZIP.part"
+  mv "$UBO_ZIP.part" "$UBO_ZIP"
+fi
+mkdir -p "$WORK_DIR/ubo_raw"
+python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$UBO_ZIP" "$WORK_DIR/ubo_raw"
+UBO_SRC="$(find "$WORK_DIR/ubo_raw" -maxdepth 2 -name manifest.json -type f | head -n 1 | xargs dirname)"
+cp -a "$UBO_SRC" "$STAGE/extensions/ublock_ext"
+rm -rf "$WORK_DIR/ubo_raw"
 
 cp "$REPO_ROOT/linux/cat-browser" "$STAGE/cat-browser"
 cp "$REPO_ROOT/linux/cat-updater" "$STAGE/cat-updater"
@@ -119,10 +142,13 @@ python3 "$REPO_ROOT/scripts/patch_resources.py" locales "$STAGE/locales"
 python3 "$REPO_ROOT/scripts/patch_resources.py" ntp "$STAGE/resources.pak" "$REPO_ROOT/ui/newtab.html" "$REPO_ROOT/ui/newtab.js"
 python3 "$REPO_ROOT/scripts/patch_resources.py" logos "$STAGE" "$REPO_ROOT/assets/icons/cat.ico" "$REPO_ROOT/assets/icons/cat_logo.svg"
 
-# 5. Build Portable .tar.gz + Debian .deb package
-echo "[5/6] Building .tar.gz and .deb packages..."
-TAR_OUT="$OUT_DIR/CatBrowser-${APP_VERSION}-linux-x86_64.tar.gz"
-tar -czf "$TAR_OUT" -C "$WORK_DIR" CatBrowser
+# 5. Build Debian .deb package (and optional .tar.gz / .AppImage when BUILD_FORMATS=all)
+echo "[5/6] Building .deb package..."
+TAR_OUT=""
+if [ "$BUILD_FORMATS" = "all" ]; then
+  TAR_OUT="$OUT_DIR/CatBrowser-${APP_VERSION}-linux-x86_64.tar.gz"
+  tar -czf "$TAR_OUT" -C "$WORK_DIR" CatBrowser
+fi
 
 DEB_ROOT="$WORK_DIR/deb_pkg"
 mkdir -p "$DEB_ROOT/DEBIAN" \
@@ -182,7 +208,9 @@ else
   DEB_OUT=""
 fi
 
-# 6. Build Universal AppImage
+# 6. Build Universal AppImage (only when BUILD_FORMATS=all)
+APPIMAGE_OUT=""
+if [ "$BUILD_FORMATS" = "all" ]; then
 echo "[6/6] Building universal x86_64 AppImage..."
 APPDIR="$WORK_DIR/CatBrowser.AppDir"
 mkdir -p "$APPDIR/usr/bin"
@@ -220,6 +248,7 @@ fi
 APPIMAGE_OUT="$OUT_DIR/CatBrowser-${APP_VERSION}-x86_64.AppImage"
 ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run --no-appstream "$APPDIR" "$APPIMAGE_OUT" >/dev/null
 chmod +x "$APPIMAGE_OUT"
+fi
 
 rm -rf "$WORK_DIR"
 

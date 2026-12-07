@@ -1,0 +1,49 @@
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index 833293873f..7407ec009d 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -191,6 +191,8 @@ const blink::UserAgentBrandList GetUserAgentBrandMajorVersionListInternal(
+ // It helps us avoid introducing individual enterprise policy controls for
+ // sending unified platform for the user agent string.
+ bool ShouldSendUserAgentUnifiedPlatform() {
++  if (base::FeatureList::IsEnabled(blink::features::kReducedSystemInfo))
++    return true;
+   return base::FeatureList::IsEnabled(
+       blink::features::kReduceUserAgentMinorVersion);
+ }
+@@ -464,10 +466,8 @@ std::string GetUserAgentInternal() {
+ }  // namespace
+ 
+ std::string GetProductAndVersion() {
+-  return base::FeatureList::IsEnabled(
+-             blink::features::kReduceUserAgentMinorVersion)
+-             ? version_info::GetProductNameAndVersionForReducedUserAgent()
+-             : version_info::GetProductNameAndVersionForUserAgent();
++  // Cat Browser: Emit Chrome/<major>.0.0.0 for full Chrome Web Store & site compatibility.
++  return base::StrCat({"Chrome/", version_info::GetMajorVersionNumber(), ".0.0.0"});
+ }
+ 
+ std::optional<std::string> GetUserAgentFromCommandLine() {
+@@ -518,10 +518,11 @@ blink::UserAgentBrandList GenerateBrandVersionList(
+ 
+   blink::UserAgentBrandVersion greasey_bv =
+       GetGreasedUserAgentBrandVersion(seed, output_version_type);
+-  blink::UserAgentBrandVersion chromium_bv = {"Chromium", version};
++  // Cat Browser: Emit Cat Browser natively in Sec-CH-UA and navigator.userAgentData.
++  blink::UserAgentBrandVersion cat_bv = {"Cat Browser", version};
+ 
+   blink::UserAgentBrandList brand_version_list = {std::move(greasey_bv),
+-                                                  std::move(chromium_bv)};
++                                                  std::move(cat_bv)};
+   if (brand) {
+     brand_version_list.emplace_back(brand.value(), version);
+   }
+@@ -633,6 +634,8 @@ std::string GetPlatformForUAMetadata() {
+ }
+ 
+ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
++  if (base::FeatureList::IsEnabled(blink::features::kReducedSystemInfo))
++    only_low_entropy_ch = true;
+   blink::UserAgentMetadata metadata;
+ 
+   // Low entropy client hints.
