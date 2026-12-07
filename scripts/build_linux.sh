@@ -27,9 +27,13 @@ echo "============================================================"
 # 1. Resolve latest ungoogled-chromium-portablelinux x86_64 .tar.xz
 echo "[1/6] Resolving latest ungoogled-chromium-portablelinux release..."
 UC_INFO="$(python3 - <<'PY'
-import json, urllib.request, sys
+import json, os, urllib.request, sys
 url = "https://api.github.com/repos/ungoogled-software/ungoogled-chromium-portablelinux/releases/latest"
-req = urllib.request.Request(url, headers={"User-Agent": "Cat-Browser-Builder/1.1", "Accept": "application/vnd.github+json"})
+headers = {"User-Agent": "Cat-Browser-Builder/1.1", "Accept": "application/vnd.github+json"}
+token = os.environ.get("GITHUB_TOKEN", "").strip()
+if token:
+    headers["Authorization"] = f"Bearer {token}"
+req = urllib.request.Request(url, headers=headers)
 with urllib.request.urlopen(req, timeout=20) as r:
     rel = json.loads(r.read().decode("utf-8"))
 for a in rel.get("assets", []):

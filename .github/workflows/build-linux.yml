@@ -38,6 +38,7 @@ jobs:
       - name: Build AppImage, .deb, and .tar.gz
         env:
           APP_VERSION: ${{ steps.ver.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x scripts/build_linux.sh
           bash scripts/build_linux.sh
