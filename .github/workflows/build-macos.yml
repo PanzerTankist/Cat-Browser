@@ -19,8 +19,9 @@ jobs:
       matrix:
         arch: [arm64, x86_64]
     steps:
-      - name: Checkout Cat Browser
-        uses: actions/checkout@v4
+      - name: Checkout Cat Browser (SHA-256 compatible)
+        run: |
+          git clone --depth 1 --branch main "https://github.com/${{ github.repository }}.git" .
 
       - name: Determine version
         id: ver
