@@ -13,11 +13,7 @@ on:
 
 jobs:
   build-macos:
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x86_64]
+    runs-on: macos-14
     steps:
       - name: Checkout Cat Browser (SHA-256 compatible)
         run: |
@@ -34,18 +30,18 @@ jobs:
             echo "version=1.1.0" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Cat Browser macOS (${{ matrix.arch }}) DMG
+      - name: Build Cat Browser macOS (arm64 + x86_64) DMGs
         env:
           APP_VERSION: ${{ steps.ver.outputs.version }}
-          ARCH: ${{ matrix.arch }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sed -i '' 's/\r$//' scripts/build_macos.sh
           chmod +x scripts/build_macos.sh
-          bash scripts/build_macos.sh
+          ARCH=arm64 bash scripts/build_macos.sh
+          ARCH=x86_64 bash scripts/build_macos.sh
 
-      - name: Upload macOS DMG artifact
+      - name: Upload macOS DMG artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cat-browser-macos-${{ matrix.arch }}
+          name: cat-browser-macos
           path: dist/macos/*.dmg
