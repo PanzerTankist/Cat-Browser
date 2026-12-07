@@ -1,0 +1,302 @@
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index 565bd580ba..886e74808f 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/chrome_content_browser_client.h"
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <iterator>
+ #include <map>
+ #include <memory>
+@@ -338,7 +339,6 @@
+ #include "components/safe_browsing/core/browser/url_checker_delegate.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
+-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/search/ntp_features.h"
+ #include "components/search_engines/search_engines_switches.h"
+ #include "components/security_state/core/security_state.h"
+@@ -374,6 +374,7 @@
+ #include "content/public/browser/internal_webui_config.h"
+ #include "content/public/browser/isolated_web_apps_policy.h"
+ #include "content/public/browser/legacy_tech_cookie_issue_details.h"
++#include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/network_service_instance.h"
+ #include "content/public/browser/permission_controller.h"
+@@ -951,11 +952,15 @@ bool HandleNewTabPageLocationOverride(
+ 
+   // Don't change the URL when incognito mode.
+   if (profile->IsOffTheRecord()) {
++   if (!base::CommandLine::ForCurrentProcess()->HasSwitch("custom-ntp"))
+     return false;
+   }
+ 
+   std::string ntp_location =
+       profile->GetPrefs()->GetString(prefs::kNewTabPageLocationOverride);
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("custom-ntp"))
++    ntp_location = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII("custom-ntp");
++  if (profile->IsOffTheRecord() && ntp_location.find("chrome://") != std::string::npos) return false;
+   if (ntp_location.empty()) {
+     return false;
+   }
+@@ -1409,6 +1414,7 @@ base::FilePath GetModulePath(std::wstring_view module_name) {
+ #endif  // BUILDFLAG(IS_WIN) && !defined(COMPONENT_BUILD) &&
+         // !defined(ADDRESS_SANITIZER)
+ 
++[[maybe_unused]]
+ void MaybeAddCondition(
+     std::unique_ptr<content::CommitDeferringCondition> maybe_condition,
+     std::vector<std::unique_ptr<content::CommitDeferringCondition>>*
+@@ -1641,7 +1647,7 @@ void ChromeContentBrowserClient::RegisterLocalStatePrefs(
+ void ChromeContentBrowserClient::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(prefs::kDisable3DAPIs, false);
+-  registry->RegisterBooleanPref(prefs::kEnableHyperlinkAuditing, true);
++  registry->RegisterBooleanPref(prefs::kEnableHyperlinkAuditing, false);
+   // Register user prefs for mapping SitePerProcess and IsolateOrigins in
+   // user policy in addition to the same named ones in Local State (which are
+   // used for mapping the command-line flags).
+@@ -5437,7 +5443,6 @@ std::wstring ChromeContentBrowserClient::GetAppContainerSidForSandboxType(
+ #endif
+     case sandbox::mojom::Sandbox::kPrintCompositor:
+     case sandbox::mojom::Sandbox::kAudio:
+-    case sandbox::mojom::Sandbox::kScreenAI:
+     case sandbox::mojom::Sandbox::kPlatformRuntime:
+     case sandbox::mojom::Sandbox::kSpeechRecognition:
+     case sandbox::mojom::Sandbox::kPdfConversion:
+@@ -5546,7 +5551,6 @@ bool ChromeContentBrowserClient::PreSpawnChild(
+     case sandbox::mojom::Sandbox::kPrintBackend:
+ #endif
+     case sandbox::mojom::Sandbox::kPrintCompositor:
+-    case sandbox::mojom::Sandbox::kScreenAI:
+     case sandbox::mojom::Sandbox::kAudio:
+     case sandbox::mojom::Sandbox::kOnDeviceModelExecution:
+     case sandbox::mojom::Sandbox::kSpeechRecognition:
+@@ -5802,9 +5806,6 @@ ChromeContentBrowserClient::CreateCommitDeferringConditionsForNavigation(
+       &conditions);
+ #endif
+ 
+-  MaybeAddCondition(actor::ActorCommitDeferringCondition::MaybeCreate(
+-                        *navigation_handle, navigation_type),
+-                    &conditions);
+ 
+   return conditions;
+ }
+@@ -8017,13 +8018,44 @@ std::string ChromeContentBrowserClient::GetProduct() {
+   return version_info::GetProductNameAndVersionForUserAgent();
+ }
+ 
++namespace {
++std::atomic<bool> g_cat_spoof_macos_cache{false};
++
++bool IsCatSpoofMacosEnabled() {
++  if (content::BrowserThread::CurrentlyOn(content::BrowserThread::UI) &&
++      g_browser_process && g_browser_process->profile_manager()) {
++    if (Profile* profile =
++            g_browser_process->profile_manager()->GetLastUsedProfileIfLoaded()) {
++      if (PrefService* prefs = profile->GetPrefs()) {
++        bool v = prefs->GetBoolean("cat.spoof_macos");
++        g_cat_spoof_macos_cache.store(v, std::memory_order_relaxed);
++        return v;
++      }
++    }
++  }
++  return g_cat_spoof_macos_cache.load(std::memory_order_relaxed);
++}
++}  // namespace
++
+ std::string ChromeContentBrowserClient::GetUserAgent() {
++  if (IsCatSpoofMacosEnabled()) {
++    return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
++           "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
++  }
+   return embedder_support::GetUserAgent();
+ }
+ 
+ blink::UserAgentMetadata ChromeContentBrowserClient::GetUserAgentMetadata() {
+   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+-  return embedder_support::GetUserAgentMetadata();
++  blink::UserAgentMetadata meta = embedder_support::GetUserAgentMetadata();
++  if (IsCatSpoofMacosEnabled()) {
++    meta.platform = "macOS";
++    meta.platform_version = "15.4.0";
++    meta.architecture = "arm";
++    meta.bitness = "64";
++    meta.mobile = false;
++  }
++  return meta;
+ }
+ 
+ std::optional<gfx::ImageSkia> ChromeContentBrowserClient::GetProductLogo() {
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+index 98d7b6df1c..decef2fc39 100644
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -63,10 +63,8 @@
+ #include "components/prefs/pref_service.h"
+ #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
+ #include "components/proxy_config/proxy_config_pref_names.h"
+-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/saved_tab_groups/public/pref_names.h"
+ #include "components/search_engines/default_search_manager.h"
+-#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/skills/public/skills_prefs.h"
+ #include "components/spellcheck/browser/pref_names.h"
+ #include "components/supervised_user/core/common/pref_names.h"
+@@ -224,6 +222,12 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+   s_allowlist = new PrefsUtil::TypedPrefMap();
+ 
+   // Miscellaneous
++  (*s_allowlist)["cat.macos_window_buttons"] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)["cat.ui_corner_radius"] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)["cat.spoof_macos"] =
++      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::embedder_support::kAlternateErrorPagesEnabled] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[autofill::prefs::kAutofillProfileEnabled] =
+@@ -431,8 +435,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kNumber;
+ 
+   // Privacy page
+-  (*s_allowlist)[::prefs::kSigninAllowedOnNextStartup] =
+-      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kDnsOverHttpsMode] = settings_api::PrefType::kString;
+   (*s_allowlist)[::prefs::kDnsOverHttpsTemplates] =
+       settings_api::PrefType::kString;
+@@ -458,26 +460,12 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kBoolean;
+ 
+   // Security page
+-  (*s_allowlist)[::kGeneratedPasswordLeakDetectionPref] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingEnabled] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingEnhanced] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingScoutReportingEnabled] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingNoProtectionDisabledPermanently] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::safe_browsing::kGeneratedSafeBrowsingPref] =
+-      settings_api::PrefType::kNumber;
+   (*s_allowlist)[::prefs::kHttpsOnlyModeEnabled] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::kGeneratedHttpsFirstModePref] =
+       settings_api::PrefType::kNumber;
+   (*s_allowlist)[::prefs::kHttpsFirstModeBundleToastQueued] =
+       settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSecuritySettingsBundle] =
+-      settings_api::PrefType::kNumber;
+   (*s_allowlist)[::safe_browsing::kGeneratedSecuritySettingsBundlePref] =
+       settings_api::PrefType::kNumber;
+ 
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+index b2aaf8dca5..1e60e381b4 100644
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -11,13 +11,11 @@ export function getHtml(this: SettingsAppearancePageElement) {
+   return html`<!--_html_template_start_-->
+ <settings-section page-title="$i18n{appearancePageTitle}">
+   <div route-path="default">
+-    <div class="settings-row first" id="themeRow"
++    <div class="cr-row first" id="themeRow"
+         ?hidden="${!this.pageVisibility_.setTheme}">
+-      <cr-link-row id="openTheme" class="first"
+-          ?hidden="${!this.pageVisibility_.setTheme}" label="$i18n{themes}"
+-          sub-label="${this.themeSublabel_}" @click="${this.onThemeClick_}"
+-          external>
+-      </cr-link-row>
++      <div class="flex cr-padded-text">
++        <div>$i18n{themes}</div><div class="secondary">${this.themeSublabel_}</div>
++      </div>
+ <if expr="not is_linux">
+       ${this.themeIdPref_?.value ? html`
+         <div class="separator"></div>
+@@ -79,6 +77,26 @@ export function getHtml(this: SettingsAppearancePageElement) {
+         `)}
+       </select>
+     </div>
++    <settings-toggle-button id="catMacosWindowButtons"
++        pref-key="cat.macos_window_buttons"
++        label="macOS window buttons"
++        sub-label="Use macOS traffic light buttons instead of standard Windows buttons">
++    </settings-toggle-button>
++    <div class="cr-row">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        Window corner roundness
++      </div>
++      <settings-dropdown-menu id="catCornerRadius"
++          label="Window corner roundness"
++          pref-key="cat.ui_corner_radius"
++          .menuOptions="${this.catCornerRadiusOptions_}">
++      </settings-dropdown-menu>
++    </div>
++    <settings-toggle-button id="catSpoofMacos"
++        pref-key="cat.spoof_macos"
++        label="Spoof OS as macOS"
++        sub-label="Make websites see Cat Browser as running on Apple Silicon macOS (reload open tabs to apply)">
++    </settings-toggle-button>
+     <div class="hr"
+         ?hidden="${!this.showHr_(
+             this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+index d2264ce903..6d5d0918a2 100644
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -126,6 +126,12 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+                                 pref_registration_flags);
+   registry->RegisterBooleanPref(prefs::kShowHomeButton, false,
+                                 pref_registration_flags);
++  registry->RegisterBooleanPref("cat.macos_window_buttons", false,
++                                pref_registration_flags);
++  registry->RegisterIntegerPref("cat.ui_corner_radius", 8,
++                                pref_registration_flags);
++  registry->RegisterBooleanPref("cat.spoof_macos", false,
++                                pref_registration_flags);
+   registry->RegisterBooleanPref(prefs::kSplitViewDragAndDropEnabled, true,
+                                 pref_registration_flags);
+ 
+@@ -145,7 +151,7 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(prefs::kWebAppCreateInAppsMenu, true);
+   registry->RegisterBooleanPref(prefs::kWebAppCreateInQuickLaunchBar, true);
+   registry->RegisterBooleanPref(
+-      translate::prefs::kOfferTranslateEnabled, true,
++      translate::prefs::kOfferTranslateEnabled, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterDictionaryPref(prefs::kBrowserWindowPlacement);
+   registry->RegisterDictionaryPref(prefs::kBrowserWindowPlacementPopup);
+@@ -158,13 +164,13 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+                                 false);
+ #endif
+   registry->RegisterStringPref(prefs::kWebRTCIPHandlingPolicy,
+-                               blink::kWebRTCIPHandlingDefault);
++                               blink::kWebRTCIPHandlingDisableNonProxiedUdp);
+   registry->RegisterListPref(prefs::kWebRTCIPHandlingUrl, base::ListValue());
+   registry->RegisterBooleanPref(prefs::kWebRTCPostQuantumKeyAgreement, false);
+   registry->RegisterStringPref(prefs::kWebRTCUDPPortRange, std::string());
+   registry->RegisterBooleanPref(prefs::kWebRtcEventLogCollectionAllowed, false);
+   registry->RegisterListPref(prefs::kWebRtcLocalIpsAllowedUrls);
+-  registry->RegisterBooleanPref(prefs::kWebRtcTextLogCollectionAllowed, true);
++  registry->RegisterBooleanPref(prefs::kWebRtcTextLogCollectionAllowed, false);
+   registry->RegisterListPref(
+       prefs::kWebRTCDiagnosticLogCollectionAllowedForOrigins,
+       base::ListValue());
+diff --git a/third_party/blink/renderer/core/frame/navigator_id.cc b/third_party/blink/renderer/core/frame/navigator_id.cc
+index 26681d0fbc..f5fb92d51c 100644
+--- a/third_party/blink/renderer/core/frame/navigator_id.cc
++++ b/third_party/blink/renderer/core/frame/navigator_id.cc
+@@ -59,6 +59,9 @@ String NavigatorID::appVersion() {
+ }
+ 
+ String NavigatorID::platform() const {
++  if (userAgent().Ascii().find("Macintosh") != std::string::npos) {
++    return "MacIntel";
++  }
+ #if BUILDFLAG(IS_MAC)
+   // Match Safari and Mozilla on Mac x86.
+   return "MacIntel";

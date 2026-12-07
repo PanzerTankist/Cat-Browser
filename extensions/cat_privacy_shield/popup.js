@@ -7,7 +7,6 @@ const TRACKING_PARAMS = new Set([
 ]);
 
 const torToggle = document.getElementById('torToggle');
-const macosToggle = document.getElementById('macosToggle');
 const darkToggle = document.getElementById('darkToggle');
 const siteHostEl = document.getElementById('siteHost');
 const cleanCopyBtn = document.getElementById('cleanCopyBtn');
@@ -66,8 +65,7 @@ async function init() {
     if (resp) torToggle.checked = Boolean(resp.enabled);
   });
 
-  chrome.storage.local.get({ macosSpoof: false, darkSites: {} }, (data) => {
-    macosToggle.checked = Boolean(data.macosSpoof);
+  chrome.storage.local.get({ darkSites: {} }, (data) => {
     if (isHttp && activeUrl) {
       darkToggle.checked = Boolean(data.darkSites && data.darkSites[activeUrl.hostname]);
     }
@@ -78,16 +76,6 @@ torToggle.addEventListener('change', () => {
   const enabled = torToggle.checked;
   chrome.runtime.sendMessage({ type: 'SET_TOR', enabled }, () => {
     showToast(enabled ? 'Built-in Tor enabled' : 'Direct connection enabled');
-  });
-});
-
-macosToggle.addEventListener('change', () => {
-  const enabled = macosToggle.checked;
-  chrome.runtime.sendMessage({ type: 'SET_MACOS_SPOOF', enabled }, () => {
-    showToast(enabled ? 'macOS spoof active — reloading tab' : 'Native OS restored — reloading tab');
-    if (activeTab && activeUrl) {
-      chrome.tabs.reload(activeTab.id);
-    }
   });
 });
 
