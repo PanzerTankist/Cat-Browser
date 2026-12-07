@@ -3,8 +3,6 @@
   "flags": [
     "--lang=en-US",
     "--show-avatar-button=never",
-    "--hide-side-panel",
-    "--hide-extensions-menu",
     "--hide-crashed-bubble",
     "--disable-search-engine-collection",
     "--disable-search-engine-choice-screen",
@@ -18,6 +16,6 @@
     "--disable-component-update",
     "--disable-sync",
     "--enable-features=VerticalTabs,EncryptedClientHello,StrictOriginIsolation",
-    "--disable-features=TabStripComboButton,LensOverlay,MediaRouter,SidePanelPinning,ChromeWhatsNewUI,TabHoverCardImages,PrivacySandboxSettings4,OptimizationGuideModelDownloading,OptimizationHints,InterestFeedContentSuggestions,Translate"
+    "--disable-features=TabStripComboButton,LensOverlay,MediaRouter,ChromeWhatsNewUI,TabHoverCardImages,PrivacySandboxSettings4,OptimizationGuideModelDownloading,OptimizationHints,InterestFeedContentSuggestions,Translate"
   ]
 }

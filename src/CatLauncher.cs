@@ -160,6 +160,10 @@ internal static class CatLauncher
                 List<string> extPaths = new List<string>();
                 foreach (string dir in dirs)
                 {
+                    if (string.Equals(Path.GetFileName(dir), "cat_identity", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     string manifestPath = Path.Combine(dir, "manifest.json");
                     if (!File.Exists(manifestPath)) continue;
                     string manifestText = File.ReadAllText(manifestPath, Encoding.UTF8);

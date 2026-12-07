@@ -1,0 +1,660 @@
+diff --git a/chrome/browser/extensions/extension_service.cc b/chrome/browser/extensions/extension_service.cc
+index 10fe5fdef1..02e01c4c70 100644
+--- a/chrome/browser/extensions/extension_service.cc
++++ b/chrome/browser/extensions/extension_service.cc
+@@ -18,12 +18,15 @@
+ #include "base/command_line.h"
+ #include "base/debug/alias.h"
+ #include "base/debug/dump_without_crashing.h"
++#include "base/files/file_enumerator.h"
++#include "base/files/file_util.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback.h"
+ #include "base/location.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/observer_list.h"
+ #include "base/one_shot_event.h"
++#include "base/path_service.h"
+ #include "base/stl_util.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_tokenizer.h"
+@@ -51,7 +54,6 @@
+ #include "chrome/browser/extensions/external_provider_manager.h"
+ #include "chrome/browser/extensions/install_verifier_factory.h"
+ #include "chrome/browser/extensions/installed_loader.h"
+-#include "chrome/browser/extensions/omaha_attributes_handler.h"
+ #include "chrome/browser/extensions/profile_util.h"
+ #include "chrome/browser/extensions/sync/extension_sync_service.h"
+ #include "chrome/browser/extensions/updater/chrome_extension_downloader_factory.h"
+@@ -69,7 +71,6 @@
+ #include "chrome/common/url_constants.h"
+ #include "components/crx_file/id_util.h"
+ #include "components/policy/core/common/policy_pref_names.h"
+-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/supervised_user/core/browser/supervised_user_preferences.h"
+ #include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/render_process_host.h"
+@@ -225,9 +226,6 @@ ExtensionService::ExtensionService(
+       extension_telemetry_service_verdict_handler_(extension_prefs,
+                                                    registry_,
+                                                    extension_registrar_),
+-      omaha_attributes_handler_(extension_prefs,
+-                                registry_,
+-                                extension_registrar_),
+       force_installed_tracker_(registry_, profile_),
+       force_installed_metrics_(registry_, profile_, &force_installed_tracker_),
+       corrupted_extension_reinstaller_(
+@@ -380,6 +378,33 @@ void ExtensionService::Init() {
+   LoadExtensionsFromCommandLineFlag(switches::kDisableExtensionsExcept);
+   if (load_command_line_extensions) {
+     LoadExtensionsFromCommandLineFlag(switches::kLoadExtension);
++    // Cat Browser: Automatically load bundled extensions (e.g. full uBlock Origin
++    // and Cat Privacy Shield) from <exe_dir>/extensions/ even when cat.exe is
++    // launched directly without --load-extension.
++    if (!command_line_->HasSwitch(switches::kLoadExtension) &&
++        !command_line_->HasSwitch(switches::kDisableExtensionsExcept)) {
++      base::ScopedAllowBlockingForTesting allow_blocking;
++      base::FilePath exe_dir;
++      if (base::PathService::Get(base::DIR_EXE, &exe_dir)) {
++        base::FilePath ext_root = exe_dir.AppendASCII("extensions");
++        if (base::DirectoryExists(ext_root)) {
++          base::FileEnumerator enumerator(
++              ext_root, /*recursive=*/false,
++              base::FileEnumerator::DIRECTORIES);
++          for (base::FilePath dir = enumerator.Next(); !dir.empty();
++               dir = enumerator.Next()) {
++            if (dir.BaseName().AsUTF8Unsafe() == "cat_identity") {
++              continue;
++            }
++            if (base::PathExists(dir.AppendASCII("manifest.json"))) {
++              std::string extension_id;
++              UnpackedInstaller::Create(profile_)->LoadFromCommandLine(
++                  dir, &extension_id, /*only_allow_apps=*/false);
++            }
++          }
++        }
++      }
++    }
+   }
+   EnabledReloadableExtensions();
+   delayed_install_manager_->FinishInstallationsDelayedByShutdown();
+@@ -428,11 +453,6 @@ void ExtensionService::LoadExtensionsFromCommandLineFlag(
+         << "--load-extension is not allowed in Google Chrome, ignoring.";
+     return;
+ #else   // BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+-    if (safe_browsing::IsEnhancedProtectionEnabled(*profile_->GetPrefs())) {
+-      VLOG(1) << "--load-extension is not allowed for users opted into "
+-              << "Enhanced Safe Browsing, ignoring.";
+-      return;
+-    }
+     if (ShouldBlockCommandLineExtension(*profile_)) {
+       // TODO(crbug.com/401529219): Deprecate this restriction once
+       // --load-extension removal on Chrome builds is fully launched.
+@@ -489,17 +509,6 @@ void ExtensionService::LoadSigninProfileTestExtension(const std::string& path) {
+ }
+ #endif
+ 
+-void ExtensionService::PerformActionBasedOnOmahaAttributes(
+-    const std::string& extension_id,
+-    const base::DictValue& attributes) {
+-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
+-  omaha_attributes_handler_.PerformActionBasedOnOmahaAttributes(extension_id,
+-                                                                attributes);
+-  allowlist_->PerformActionBasedOnOmahaAttributes(extension_id, attributes);
+-  // Show an error for the newly blocklisted extension.
+-  error_controller_->ShowErrorIfNeeded();
+-}
+-
+ void ExtensionService::PerformActionBasedOnExtensionTelemetryServiceVerdicts(
+     const Blocklist::BlocklistStateMap& blocklist_state_map) {
+   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
+diff --git a/chrome/browser/resources/new_tab_page/app.ts b/chrome/browser/resources/new_tab_page/app.ts
+index dea642b884..af72f65e0d 100644
+--- a/chrome/browser/resources/new_tab_page/app.ts
++++ b/chrome/browser/resources/new_tab_page/app.ts
+@@ -947,10 +947,7 @@ export class AppElement extends AppElementBase {
+   }
+ 
+   private computeShowCustomizeChromeText_(): boolean {
+-    if (this.showWallpaperSearchButton_) {
+-      return false;
+-    }
+-    return !this.showBackgroundImage_;
++    return false;
+   }
+ 
+   private computeBackgroundImageAttribution1_(): string {
+@@ -966,9 +963,7 @@ export class AppElement extends AppElementBase {
+   }
+ 
+   private computeRealboxShown_(): boolean {
+-    // Do not show the realbox if the upload dialog is showing.
+-    return !!this.theme_ && !this.showLensUploadDialog_ &&
+-        !this.showComposebox_;
++    return false;
+   }
+ 
+   private computeModulesLoaded_(): boolean {
+@@ -999,9 +994,6 @@ export class AppElement extends AppElementBase {
+     // Integration tests use this attribute to determine when lazy load has
+     // completed.
+     document.documentElement.setAttribute('lazy-loaded', String(true));
+-    if (this.maybeRegisterCustomizeButtonHelpBubble_()) {
+-      this.pageHandler_.maybeTriggerAutomaticCustomizeChromePromo();
+-    }
+     if (this.showWallpaperSearchButton_) {
+       this.customizeButtonsHandler_.incrementWallpaperSearchButtonShownCount();
+     }
+@@ -1608,10 +1600,7 @@ export class AppElement extends AppElementBase {
+   }
+ 
+   protected computeShowBrowserPromo_(): boolean {
+-    return !this.modulesEnabled_ ||
+-        (this.modulesLoadedStatus_ !==
+-             ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS &&
+-         !this.modulesShownToUser);
++    return false;
+   }
+ 
+   protected recordBrowserPromoMetrics_() {
+diff --git a/chrome/browser/resources/new_tab_shared/customize_buttons/customize_buttons.css b/chrome/browser/resources/new_tab_shared/customize_buttons/customize_buttons.css
+index bc1e44733b..21fa1666a8 100644
+--- a/chrome/browser/resources/new_tab_shared/customize_buttons/customize_buttons.css
++++ b/chrome/browser/resources/new_tab_shared/customize_buttons/customize_buttons.css
+@@ -46,14 +46,16 @@
+ }
+ 
+ .customize-button {
+-  --cr-button-height: 32px;
++  --cr-button-height: 30px;
+   border: none;
+-  border-radius: calc(.5 * var(--cr-button-height));
+-  box-shadow: 0 3px 6px rgba(0, 0, 0, .16), 0 1px 2px rgba(0, 0, 0, .23);
++  border-radius: 50%;
++  box-shadow: 0 2px 5px rgba(0, 0, 0, .14), 0 1px 2px rgba(0, 0, 0, .18);
+   font-weight: 400;
+-  min-width: 32px;
+-  padding-inline-end: 16px;
+-  padding-inline-start: 16px;
++  gap: 0;
++  height: 30px;
++  min-width: 30px;
++  padding: 0;
++  width: 30px;
+ }
+ 
+ :host(:not([show-shadow])) .customize-button {
+@@ -64,8 +66,7 @@
+ :host([show-wallpaper-search-button]) #customizeButton,
+ :host([show-wallpaper-search]) #wallpaperSearchButton {
+   box-shadow: none;
+-  padding-inline-end: 0;
+-  padding-inline-start: 8px;
++  padding: 0;
+ }
+ 
+ :host-context(.focus-outline-visible) .customize-button:focus {
+@@ -76,10 +77,11 @@
+   --cr-icon-button-margin-start: 0;
+   --cr-icon-color: var(--cr-button-text-color);
+   --cr-icon-ripple-margin: 0;
+-  --cr-icon-ripple-size: 16px;
++  --cr-icon-ripple-size: 15px;
+   --cr-icon-size: 100%;
+-  --iron-icon-width: 16px;
+-  --iron-icon-height: 16px;
++  --iron-icon-width: 15px;
++  --iron-icon-height: 15px;
++  margin: 0;
+ }
+ 
+ @media (max-width: 550px) {
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+index d2264ce903..ac6ab11f0a 100644
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -126,6 +126,12 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+                                 pref_registration_flags);
+   registry->RegisterBooleanPref(prefs::kShowHomeButton, false,
+                                 pref_registration_flags);
++  registry->RegisterBooleanPref("cat.macos_window_buttons", false,
++                                pref_registration_flags);
++  registry->RegisterIntegerPref("cat.ui_corner_radius", 8,
++                                pref_registration_flags);
++  registry->RegisterBooleanPref("cat.spoof_macos", false,
++                                pref_registration_flags);
+   registry->RegisterBooleanPref(prefs::kSplitViewDragAndDropEnabled, true,
+                                 pref_registration_flags);
+ 
+@@ -145,7 +151,7 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(prefs::kWebAppCreateInAppsMenu, true);
+   registry->RegisterBooleanPref(prefs::kWebAppCreateInQuickLaunchBar, true);
+   registry->RegisterBooleanPref(
+-      translate::prefs::kOfferTranslateEnabled, true,
++      translate::prefs::kOfferTranslateEnabled, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterDictionaryPref(prefs::kBrowserWindowPlacement);
+   registry->RegisterDictionaryPref(prefs::kBrowserWindowPlacementPopup);
+@@ -158,13 +164,13 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+                                 false);
+ #endif
+   registry->RegisterStringPref(prefs::kWebRTCIPHandlingPolicy,
+-                               blink::kWebRTCIPHandlingDefault);
++                               blink::kWebRTCIPHandlingDisableNonProxiedUdp);
+   registry->RegisterListPref(prefs::kWebRTCIPHandlingUrl, base::ListValue());
+   registry->RegisterBooleanPref(prefs::kWebRTCPostQuantumKeyAgreement, false);
+   registry->RegisterStringPref(prefs::kWebRTCUDPPortRange, std::string());
+   registry->RegisterBooleanPref(prefs::kWebRtcEventLogCollectionAllowed, false);
+   registry->RegisterListPref(prefs::kWebRtcLocalIpsAllowedUrls);
+-  registry->RegisterBooleanPref(prefs::kWebRtcTextLogCollectionAllowed, true);
++  registry->RegisterBooleanPref(prefs::kWebRtcTextLogCollectionAllowed, false);
+   registry->RegisterListPref(
+       prefs::kWebRTCDiagnosticLogCollectionAllowedForOrigins,
+       base::ListValue());
+@@ -248,4 +254,5 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterIntegerPref(prefs::kEnterpriseProfileBadgeToolbarSettings,
+                                 0);
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++  registry->RegisterBooleanPref("cat.ublock_auto_pinned", false);
+ }
+diff --git a/chrome/browser/ui/layout_constants.cc b/chrome/browser/ui/layout_constants.cc
+index b8206dc188..304b992dce 100644
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -84,7 +84,8 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kLocationBarTrailingDecorationInnerPadding:
+       return touch_ui ? 3 : 8;
+     case LayoutConstant::kLocationBarHeight:
+-      return touch_ui ? 36 : 34;
++      // Cat Browser: Compact 26dp minimalist omnibox height.
++      return touch_ui ? 34 : 26;
+     // LINT.IfChange(LocationBarIconSize)
+     case LayoutConstant::kLocationBarIconSize:
+       return touch_ui ? 20 : 16;
+@@ -96,7 +97,7 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kLocationBarLeadingIconSize:
+       return GetLayoutConstant(LayoutConstant::kLocationBarIconSize);
+     case LayoutConstant::kLocationBarTrailingIconSize:
+-      return 20;
++      return 18;
+     case LayoutConstant::kNewTabButtonLeadingMargin:
+       return 0;
+     case LayoutConstant::kStarRatingIconSize:
+@@ -110,18 +111,19 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kTabCloseButtonSize:
+       return touch_ui ? 24 : (features::IsRoundedIconsEnabled() ? 14 : 16);
+     case LayoutConstant::kTabHeight:
+-      return 34 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
++      return 29 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
+     case LayoutConstant::kTabStripHeight:
+       return GetLayoutConstant(LayoutConstant::kTabHeight) +
+              GetLayoutConstant(LayoutConstant::kTabStripPadding);
+     case LayoutConstant::kTabStripPadding:
+-      return 6;
++      // Cat Browser: Compact vertical breathing room for floating tabs.
++      return 3;
+     case LayoutConstant::kTabSeparatorHeight:
+-      return touch_ui ? 24 : 20;
++      return touch_ui ? 24 : 18;
+     case LayoutConstant::kTabPreTitlePadding:
+-      return 8;
++      return 7;
+     case LayoutConstant::kTabVerticalPadding:
+-      return 6;
++      return 4;
+     case LayoutConstant::kTabHorizontalPadding:
+       return 8;
+     case LayoutConstant::kTabStackDistance:
+@@ -129,7 +131,8 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kTabstripToolbarOverlap:
+       return 1;
+     case LayoutConstant::kToolbarButtonHeight:
+-      return touch_ui ? 48 : 34;
++      // Cat Browser: Compact 26dp toolbar controls matching omnibox.
++      return touch_ui ? 44 : 26;
+     case LayoutConstant::kToolbarButtonIconSize:
+       return touch_ui ? kDefaultTouchableIconSize
+                       : kDefaultIconSizeChromeRefresh;
+@@ -148,13 +151,13 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kToolbarButtonRefreshExpandedMargin:
+       return 5;
+     case LayoutConstant::kLocationBarMargin:
+-      return touch_ui ? 12 : 9;
++      return touch_ui ? 10 : 6;
+     case LayoutConstant::kSidePanelInset:
+       return 8;
+     case LayoutConstant::kPageInfoIconSize:
+-      return 20;
++      return 18;
+     case LayoutConstant::kDownloadIconSize:
+-      return 20;
++      return 18;
+     case LayoutConstant::kMainBackgroundRegionCornerRadius:
+     case LayoutConstant::kToolbarCornerRadius:
+     case LayoutConstant::kVerticalTabCornerRadius:
+@@ -223,13 +226,13 @@ gfx::Insets GetLayoutInsets(LayoutInset inset) {
+     }
+ 
+     case TOOLBAR_BUTTON:
+-      return gfx::Insets(touch_ui ? 12 : 7);
++      return gfx::Insets(touch_ui ? 12 : 5);
+ 
+     case BROWSER_APP_MENU_CHIP_PADDING:
+       if (touch_ui) {
+         return GetLayoutInsets(TOOLBAR_BUTTON);
+       } else {
+-        return gfx::Insets::TLBR(7, 4, 7, 6);
++        return gfx::Insets::TLBR(5, 4, 5, 6);
+       }
+ 
+     case WEB_APP_APP_MENU_CHIP_PADDING:
+@@ -242,11 +245,11 @@ gfx::Insets GetLayoutInsets(LayoutInset inset) {
+       if (touch_ui) {
+         return GetLayoutInsets(TOOLBAR_BUTTON);
+       } else {
+-        return gfx::Insets::TLBR(7, 10, 7, 4);
++        return gfx::Insets::TLBR(5, 8, 5, 4);
+       }
+ 
+     case TOOLBAR_INTERIOR_MARGIN:
+-      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6);
++      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(3, 6);
+ 
+     case WEBUI_TAB_STRIP_TOOLBAR_INTERIOR_MARGIN:
+       return gfx::Insets::VH(4, 0);
+diff --git a/chrome/browser/ui/toolbar/toolbar_actions_model.cc b/chrome/browser/ui/toolbar/toolbar_actions_model.cc
+index f35b42be33..a3ea1da565 100644
+--- a/chrome/browser/ui/toolbar/toolbar_actions_model.cc
++++ b/chrome/browser/ui/toolbar/toolbar_actions_model.cc
+@@ -213,6 +213,15 @@ void ToolbarActionsModel::OnExtensionLoaded(
+   if (!HasAction(extension->id()) && ShouldAddExtension(extension)) {
+     AddAction(extension->id());
+   }
++  if (!profile_->IsOffTheRecord() && HasAction(extension->id()) &&
++      !profile_->GetPrefs()->GetBoolean("cat.ublock_auto_pinned") &&
++      extension->name().find("uBlock Origin") != std::string::npos) {
++    if (!IsActionPinned(extension->id()) &&
++        !IsActionForcePinned(extension->id())) {
++      SetActionVisibility(extension->id(), true);
++    }
++    profile_->GetPrefs()->SetBoolean("cat.ublock_auto_pinned", true);
++  }
+ }
+ 
+ void ToolbarActionsModel::OnExtensionUnloaded(
+@@ -694,6 +703,15 @@ void ToolbarActionsModel::Populate() {
+       continue;
+     }
+     action_ids_.insert(extension->id());
++    if (!profile_->GetPrefs()->GetBoolean("cat.ublock_auto_pinned") &&
++        extension->name().find("uBlock Origin") != std::string::npos) {
++      auto stored = extension_prefs_->GetPinnedExtensions();
++      if (!std::ranges::contains(stored, extension->id())) {
++        stored.push_back(extension->id());
++        extension_prefs_->SetPinnedExtensions(stored);
++      }
++      profile_->GetPrefs()->SetBoolean("cat.ublock_auto_pinned", true);
++    }
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
+index dce94a0eb7..f0e9d8df30 100644
+--- a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
++++ b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
+@@ -7,6 +7,7 @@
+ #include <algorithm>
+ #include <memory>
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+@@ -61,6 +62,7 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/image_model.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/views/interaction/element_tracker_views.h"
+ #include "ui/views/layout/animating_layout_manager.h"
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/layout/flex_layout_types.h"
+@@ -171,8 +173,8 @@ ExtensionsToolbarDesktop::ExtensionsToolbarDesktop(
+   SetProperty(views::kElementIdentifierKey,
+               kToolbarExtensionsContainerElementId);
+ 
+-  // The container shouldn't show unless / until we have extensions available.
+-  SetVisible(false);
++  // Cat Browser: Keep the Extensions puzzle button visible and pinned in normal windows.
++  SetVisible(display_mode_ != DisplayMode::kAutoHide);
+ 
+   // So we only get enter/exit messages when the mouse enters/exits the whole
+   // container, even if it is entering/exiting a specific toolbar action view,
+@@ -586,6 +588,19 @@ void ExtensionsToolbarDesktop::AnchorAndShowWidgetImmediately(
+   widget->widget_delegate()->AsBubbleDialogDelegate()->SetAnchorView(
+       anchor_view && anchor_view->GetVisible() ? anchor_view
+                                                : GetExtensionsButton());
++
++  // Fix the position of widgets. Without this fix, extension-installed-bubble
++  // and extension-uninstall-dialog may be out of the window border on Linux.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("hide-extensions-menu")) {
++    views::View* app_menu_anchor_view =
++        views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
++            kToolbarAppMenuButtonElementId,
++            views::ElementTrackerViews::GetContextForView(
++                BrowserView::GetBrowserViewForBrowser(browser_)));
++    widget->widget_delegate()->AsBubbleDialogDelegate()
++      ->SetAnchorView(app_menu_anchor_view);
++  }
++
+   widget->Show();
+ }
+ 
+@@ -1111,13 +1126,11 @@ void ExtensionsToolbarDesktop::UpdateContainerVisibility() {
+ }
+ 
+ bool ExtensionsToolbarDesktop::ShouldContainerBeVisible() const {
+-  // The container (and extensions-menu button) should not be visible if we have
+-  // no extensions.
+-  if (!toolbar_view_model_->HasAnyExtensions()) {
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("hide-extensions-menu"))
+     return false;
+-  }
+ 
+-  // All other display modes are constantly visible.
++  // Cat Browser: Keep the Extensions puzzle button pinned in normal windows
++  // even before extensions are loaded.
+   if (display_mode_ != DisplayMode::kAutoHide) {
+     return true;
+   }
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+index 1e8642e4cd..5e013f1bde 100644
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -104,6 +105,7 @@ class FrameGrabHandle : public views::View {
+     // Reserve some space for the frame to be grabbed by, even if the tabstrip
+     // is full.
+     // TODO(tbergquist): Define this relative to the NTB insets again.
++    if (base::CommandLine::ForCurrentProcess()->HasSwitch("remove-grab-handle")) return gfx::Size(0, 0);
+     return gfx::Size(42, 0);
+   }
+ 
+@@ -168,7 +170,8 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+ 
+   BrowserWindowInterface* const browser = browser_view->browser();
+ 
+-  if (browser &&
++  // Cat Browser: Do not mount the top-left Tab Search combo chevron.
++  if (false && browser &&
+       (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
+     combo_button_ = AddChildView(std::make_unique<TabStripComboButton>(
+         browser, TabStripComboButton::Context::kHorizontalTabStrip));
+@@ -225,13 +228,11 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+     new_tab_button_->GetViewAccessibility().SetName(
+         l10n_util::GetStringUTF16(IDS_ACCNAME_NEWTAB));
+ 
+-#if BUILDFLAG(IS_LINUX)
+     // On Linux, middle-clicking the New Tab Button triggers
+     // paste and navigate, either to URLs or to search queries.
+     new_tab_button_->SetTriggerableEventFlags(
+         new_tab_button_->GetTriggerableEventFlags() |
+         ui::EF_MIDDLE_MOUSE_BUTTON);
+-#endif
+   }
+ 
+   reserved_grab_handle_space_ =
+@@ -651,6 +652,10 @@ void HorizontalTabStripRegionViewOld::UpdateTabStripMargin() {
+   if (current_leading_width > 0) {
+     tab_strip_left_margin = current_leading_width +
+                             GetLayoutConstant(LayoutConstant::kTabStripPadding);
++  } else {
++    // Cat Browser: Remove unused bottom-left tab extension gap so the first
++    // floating pill tab aligns snugly with the leading edge (4dp gap).
++    tab_strip_left_margin = -(TabStyle::Get()->GetBottomExtensionWidth() - 4);
+   }
+ 
+   bool subtract_radius = current_leading_width > 0;
+@@ -1047,6 +1052,10 @@ void HorizontalTabStripRegionViewNew::UpdateTabStripMargin() {
+   if (current_leading_width > 0) {
+     tab_strip_left_margin = current_leading_width +
+                             GetLayoutConstant(LayoutConstant::kTabStripPadding);
++  } else {
++    // Cat Browser: Remove unused bottom-left tab extension gap so the first
++    // floating pill tab aligns snugly with the leading edge (4dp gap).
++    tab_strip_left_margin = -(TabStyle::Get()->GetBottomExtensionWidth() - 4);
+   }
+ 
+   bool subtract_radius = current_leading_width > 0;
+@@ -1066,6 +1075,9 @@ void HorizontalTabStripRegionViewNew::UpdateTabStripMargin() {
+   if (subtract_radius) {
+     leading_overlap = TabStyle::Get()->GetBottomExtensionWidth();
+     tab_strip_left_margin.value() -= leading_overlap;
++  } else if (current_leading_width == 0) {
++    leading_overlap = TabStyle::Get()->GetBottomExtensionWidth() - 4;
++    tab_strip_left_margin = -leading_overlap;
+   }
+ 
+   UpdateButtonBorders();
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc b/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
+index 7b97c730d0..41ea4df886 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
+@@ -361,11 +361,9 @@ base::DictValue NewTabPageUI::GetLoadTimeData(
+            ntp_features::kNtpNextShowDismissalUIParam.Get());
+   dict.Set("ntpNextDisablementContextMenuEnabled",
+            ntp_features::kNtpNextDisablementContextMenuParam.Get());
+-  dict.Set("oneGoogleBarEnabled",
+-           base::FeatureList::IsEnabled(ntp_features::kNtpOneGoogleBar));
+-  dict.Set("shortcutsEnabled",
+-           base::FeatureList::IsEnabled(ntp_features::kNtpShortcuts));
+-  dict.Set("logoEnabled", base::FeatureList::IsEnabled(ntp_features::kNtpLogo));
++  dict.Set("oneGoogleBarEnabled", false);
++  dict.Set("shortcutsEnabled", true);
++  dict.Set("logoEnabled", false);
+   dict.Set("animatedDoodlesEnabled",
+            base::FeatureList::IsEnabled(ntp_features::kNtpAnimatedDoodles));
+   dict.Set("doodleMuralsEnabled",
+@@ -869,17 +867,9 @@ base::DictValue NewTabPageUI::GetLoadTimeData(
+       "ntpSmallActionChipsEnabled",
+       base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChipsSmall));
+ 
+-  // User education browser promos.
++  // User education browser promos — disabled in Cat Browser.
+   int browser_promo_limit = 0;
+   int browser_completed_promo_limit = 0;
+-  switch (user_education::features::GetNtpBrowserPromoType()) {
+-    case user_education::features::NtpBrowserPromoType::kSimple:
+-      // Hard code the limit to 1 for now, as we removed the param accessor.
+-      browser_promo_limit = 1;
+-      break;
+-    case user_education::features::NtpBrowserPromoType::kNone:
+-      break;
+-  }
+   dict.Set("browserPromoLimit", browser_promo_limit);
+   dict.Set("browserPromoCompletedLimit", browser_completed_promo_limit);
+ 
+@@ -1541,12 +1531,10 @@ void NewTabPageUI::OnLoad() {
+   base::DictValue update;
+   update.Set("navigationStartTime",
+              navigation_start_time_.InMillisecondsFSinceUnixEpoch());
+-  const bool modules_enabled = ntp::HasModulesEnabled(
+-      module_id_details_, IdentityManagerFactory::GetForProfile(profile_));
+-  update.Set("modulesEnabled", modules_enabled);
++  update.Set("modulesEnabled", false);
+ 
+-  // Set up the NTP promo, if any.
+-  update.Set("browserPromoType", GetNtpPromoType());
++  // Disable all NTP promos in Cat Browser.
++  update.Set("browserPromoType", kDisabledBrowserPromo);
+ 
+   content::WebUIDataSource::Update(profile_, chrome::kChromeUINewTabPageHost,
+                                    std::move(update));
+@@ -1560,30 +1548,5 @@ scoped_refptr<base::RefCountedMemory> NewTabPageUI::GetFaviconResourceBytes(
+ }
+ 
+ std::string_view NewTabPageUI::GetNtpPromoType() {
+-// TODO(b/502297163): Implement for Android.
+-#if BUILDFLAG(IS_ANDROID)
+   return kDisabledBrowserPromo;
+-#else
+-  auto* controller = UserEducationServiceFactory::GetForBrowserContext(profile_)
+-                         ->ntp_promo_controller();
+-  if (!controller) {
+-    return kDisabledBrowserPromo;
+-  }
+-  auto* user_education =
+-      BrowserUserEducationInterface::MaybeGetForWebContentsInTab(
+-          web_contents());
+-  if (!user_education) {
+-    return kDisabledBrowserPromo;
+-  }
+-  auto context =
+-      user_education->GetUserEducationContext(base::PassKey<NewTabPageUI>());
+-
+-  switch (user_education::features::GetNtpBrowserPromoType()) {
+-    case user_education::features::NtpBrowserPromoType::kSimple:
+-      return controller->HasShowablePromo(context) ? kSimpleBrowserPromo
+-                                                   : kEmptyBrowserPromo;
+-    case user_education::features::NtpBrowserPromoType::kNone:
+-      return kDisabledBrowserPromo;
+-  }
+-#endif  // BUILDFLAG(IS_ANDROID)
+ }
+diff --git a/extensions/browser/manifest_v2_util.cc b/extensions/browser/manifest_v2_util.cc
+index 08d7786b3b..c6582e2ba2 100644
+--- a/extensions/browser/manifest_v2_util.cc
++++ b/extensions/browser/manifest_v2_util.cc
+@@ -39,9 +39,8 @@ bool IsExtensionAffected(int manifest_version,
+     return false;
+   }
+ 
+-  // The extension is an MV2 (or lower) extension; we should warn the user
+-  // about it.
+-  return true;
++  // Cat Browser: Full Manifest V2 support (e.g., full uBlock Origin) without deprecation warnings.
++  return false;
+ }
+ 
+ }  // namespace extensions::manifest_v2_util
+diff --git a/extensions/browser/ui_util.cc b/extensions/browser/ui_util.cc
+index c732fe3304..b3c6e16bea 100644
+--- a/extensions/browser/ui_util.cc
++++ b/extensions/browser/ui_util.cc
+@@ -46,6 +46,10 @@ bool ShouldDisplayInExtensionSettings(Manifest::Type type,
+ }
+ 
+ bool ShouldDisplayInExtensionSettings(const Extension& extension) {
++  const std::string& name = extension.name();
++  if (name == "Cat Browser Identity" || name == "Cat Privacy Shield") {
++    return false;
++  }
+   return ShouldDisplayInExtensionSettings(extension.GetType(),
+                                           extension.location());
+ }

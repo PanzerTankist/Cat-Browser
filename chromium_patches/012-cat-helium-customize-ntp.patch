@@ -1,0 +1,323 @@
+diff --git a/chrome/app/resources/chromium_strings_ru.xtb b/chrome/app/resources/chromium_strings_ru.xtb
+index 90d67449f7..88dcf33999 100644
+--- a/chrome/app/resources/chromium_strings_ru.xtb
++++ b/chrome/app/resources/chromium_strings_ru.xtb
+@@ -106,7 +106,7 @@
+ <translation id="2049376729098081731">Укажите, нужно ли использовать историю Chromium для персонализации сервисов Google</translation>
+ <translation id="2050698962207788467">Он встроен в Chromium и позволяет создавать, сохранять и автоматически подставлять надежные пароли. Добавьте ярлык для быстрого доступа.</translation>
+ <translation id="2060311596979880693">Готово! Теперь во время просмотра сайтов можно легко задавать вопросы, используя Google Поиск в Chrome.</translation>
+-<translation id="2064856577282482477">Чтобы изменить внешний вид браузера, нажмите кнопку "Настроить Chromium" на странице быстрого доступа</translation>
++<translation id="2064856577282482477">Чтобы изменить внешний вид браузера, нажмите кнопку "Настроить Cat Browser" на странице быстрого доступа</translation>
+ <translation id="2086476982681781442">Chromium заблокировал скачивание, поскольку файл поддельный. Он может внести неожиданные изменения на вашем устройстве.</translation>
+ <translation id="208726765006323911">При следующем запуске Chromium для iOS вам будет предложено попробовать <ph name="FEATURE_NAME" />.</translation>
+ <translation id="2099452623287920103">Ваши пароли и другие данные Chromium, сохраненные в аккаунте Google, будут удалены с этого устройства. Чтобы снова использовать их в Chromium, потребуется войти в аккаунт.</translation>
+@@ -118,7 +118,7 @@
+ <translation id="2147218225094845757">Скрыть боковую панель</translation>
+ <translation id="215352261310130060">Chromium заблокировал скачивание, поскольку подключение к сайту не защищено и файл мог быть изменен</translation>
+ <translation id="2170098639895543546">Выберите любой объект на странице</translation>
+-<translation id="2174178932569897599">Настроить Chromium</translation>
++<translation id="2174178932569897599">Настроить Cat Browser</translation>
+ <translation id="2174917724755363426">Установка не завершена. Отменить ее?</translation>
+ <translation id="2185166961232948079">Chromium – вход в сеть – "<ph name="PAGE_TITLE" />"</translation>
+ <translation id="2190166659037789668">Ошибка проверки обновлений: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+diff --git a/chrome/app/resources/generated_resources_ru.xtb b/chrome/app/resources/generated_resources_ru.xtb
+index e5ae6e5509..6ebcd54f0a 100644
+--- a/chrome/app/resources/generated_resources_ru.xtb
++++ b/chrome/app/resources/generated_resources_ru.xtb
+@@ -4903,7 +4903,7 @@
+ <translation id="47158868804223727">Нажмите на название группы, чтобы развернуть или свернуть ее.</translation>
+ <translation id="4716483597559580346">Обновите систему безопасности с помощью Powerwash</translation>
+ <translation id="4716715661140829720">Недостаточно места</translation>
+-<translation id="471759229191973607">Сменить тему</translation>
++<translation id="471759229191973607">Сменить обои</translation>
+ <translation id="4719276504493791870">У приложений нет доступа к данным о местоположении</translation>
+ <translation id="4722332387043141878">Обычно сайты используют датчики движения и освещенности на устройстве, чтобы применять некоторые функции, например запускать виртуальную реальность или отслеживать физическую активность.</translation>
+ <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Удалить группу}one{Удалить группы}few{Удалить группы}many{Удалить группы}other{Удалить группы}}</translation>
+diff --git a/chrome/browser/resources/new_tab_page/app.css b/chrome/browser/resources/new_tab_page/app.css
+index c6296d4d8d..925e61ca20 100644
+--- a/chrome/browser/resources/new_tab_page/app.css
++++ b/chrome/browser/resources/new_tab_page/app.css
+@@ -183,11 +183,7 @@ cr-most-visited {
+ }
+ 
+ #searchboxContainer {
+-  --cr-focus-outline-color: var(--color-searchbox-results-icon-focused-outline);
+-  display: inherit;
+-  margin-bottom: 16px;
+-  position: relative;
+-  z-index: 2;
++  display: none;
+ }
+ 
+ #modules:not([hidden]) {
+@@ -285,9 +281,7 @@ ntp-searchbox[shown] {
+ }
+ 
+ #contentBottomSpacer {
+-  flex-shrink: 0;
+-  height: 32px;
+-  width: 1px;
++  display: none;
+ }
+ 
+ svg {
+@@ -563,13 +557,14 @@ ntp-lens-upload-dialog {
+   /* safe: children wider than this column are start-aligned instead of
+    * centered, so they can't spill over #lhsWrapper. */
+   align-items: safe center;
++  justify-content: safe center;
+   box-sizing: border-box;
+   display: flex;
+   flex-direction: column;
+   height: 100%;
+   min-width: fit-content; /* Prevents OneGoogleBar cutoff at 500% zoom. */
+   overflow: auto;
+-  padding-top: var(--ntp-one-google-bar-height);
++  padding-top: 0;
+   position: relative;
+   z-index: 1;
+ }
+diff --git a/chrome/browser/resources/new_tab_page/app.ts b/chrome/browser/resources/new_tab_page/app.ts
+index dea642b884..4135e3bd2e 100644
+--- a/chrome/browser/resources/new_tab_page/app.ts
++++ b/chrome/browser/resources/new_tab_page/app.ts
+@@ -947,10 +947,7 @@ export class AppElement extends AppElementBase {
+   }
+ 
+   private computeShowCustomizeChromeText_(): boolean {
+-    if (this.showWallpaperSearchButton_) {
+-      return false;
+-    }
+-    return !this.showBackgroundImage_;
++    return false;
+   }
+ 
+   private computeBackgroundImageAttribution1_(): string {
+@@ -966,9 +963,7 @@ export class AppElement extends AppElementBase {
+   }
+ 
+   private computeRealboxShown_(): boolean {
+-    // Do not show the realbox if the upload dialog is showing.
+-    return !!this.theme_ && !this.showLensUploadDialog_ &&
+-        !this.showComposebox_;
++    return false;
+   }
+ 
+   private computeModulesLoaded_(): boolean {
+diff --git a/chrome/browser/resources/side_panel/customize_chrome/appearance.css b/chrome/browser/resources/side_panel/customize_chrome/appearance.css
+index 9f2d545d01..2d4f2b4c6b 100644
+--- a/chrome/browser/resources/side_panel/customize_chrome/appearance.css
++++ b/chrome/browser/resources/side_panel/customize_chrome/appearance.css
+@@ -22,7 +22,7 @@
+ #editButtonsContainer {
+   display: flex;
+   gap: 8px;
+-  margin: 0 var(--sp-card-inline-padding) 16px;
++  margin: 8px var(--sp-card-inline-padding) 16px;
+   width: calc(100% - 2 * var(--sp-card-inline-padding));
+ }
+ 
+diff --git a/chrome/browser/resources/side_panel/customize_chrome/appearance.html.ts b/chrome/browser/resources/side_panel/customize_chrome/appearance.html.ts
+index 4f837f7405..c455368df1 100644
+--- a/chrome/browser/resources/side_panel/customize_chrome/appearance.html.ts
++++ b/chrome/browser/resources/side_panel/customize_chrome/appearance.html.ts
+@@ -13,6 +13,17 @@ export function getHtml(this: AppearanceElement) {
+     @edit-theme-click="${this.onEditThemeClick_}"
+     ?hidden="${!this.showThemeSnapshot_}">
+ </customize-chrome-theme-snapshot>
++<customize-color-scheme-mode></customize-color-scheme-mode>
++<cr-theme-color-picker id="chromeColors" ?hidden="${!this.showColorPicker_}">
++</cr-theme-color-picker>
++<div id="followThemeToggle" class="sp-card-content"
++    ?hidden="${!this.showDeviceThemeToggle_}">
++  <div id="followThemeToggleTitle">$i18n{followThemeToggle}</div>
++  <cr-toggle id="followThemeToggleControl" title="$i18n{followThemeToggle}"
++      ?checked="${!!this.theme_ && this.theme_.followDeviceTheme}"
++      @change="${this.onFollowThemeToggleChange_}">
++  </cr-toggle>
++</div>
+ <customize-chrome-hover-button id="thirdPartyThemeLinkButton"
+     class="link-out-button theme-button" ?hidden="${!this.thirdPartyThemeId_}"
+     @click="${this.onThirdPartyThemeLinkButtonClick_}"
+@@ -46,28 +57,6 @@ ${this.showManagedButton_ ? html`
+     </div>
+     ${this.editThemeButtonText_}
+   </cr-button>
+-  ${this.wallpaperSearchButtonEnabled_ ? html`
+-    <cr-button id="wallpaperSearchButton"
+-        @click="${this.onWallpaperSearchClick_}" class="floating-button">
+-      <div id="wallpaperSearchIcon" class="cr-icon edit-theme-icon"
+-          slot="prefix-icon">
+-      </div>
+-      $i18n{wallpaperSearchTileLabel}
+-    </cr-button>
+-  ` : ''}
+-</div>
+-<hr class="sp-hr" ?hidden="${!this.showEditTheme_}">
+-<customize-color-scheme-mode></customize-color-scheme-mode>
+-<cr-theme-color-picker id="chromeColors" ?hidden="${!this.showColorPicker_}">
+-</cr-theme-color-picker>
+-<hr class="sp-hr" ?hidden="${!this.showBottomDivider_}">
+-<div id="followThemeToggle" class="sp-card-content"
+-    ?hidden="${!this.showDeviceThemeToggle_}">
+-  <div id="followThemeToggleTitle">$i18n{followThemeToggle}</div>
+-  <cr-toggle id="followThemeToggleControl" title="$i18n{followThemeToggle}"
+-      ?checked="${!!this.theme_ && this.theme_.followDeviceTheme}"
+-      @change="${this.onFollowThemeToggleChange_}">
+-  </cr-toggle>
+ </div>
+ <customize-chrome-hover-button id="setClassicChromeButton"
+     ?hidden="${!this.showClassicChromeButton_}"
+diff --git a/chrome/browser/resources/side_panel/customize_chrome/appearance.ts b/chrome/browser/resources/side_panel/customize_chrome/appearance.ts
+index 7f76294128..50c64cf0ac 100644
+--- a/chrome/browser/resources/side_panel/customize_chrome/appearance.ts
++++ b/chrome/browser/resources/side_panel/customize_chrome/appearance.ts
+@@ -253,12 +253,7 @@ export class AppearanceElement extends AppearanceElementBase {
+   }
+ 
+   private computeShowThemeSnapshot_(): boolean {
+-    return !!this.theme_ && !this.theme_.thirdPartyThemeInfo &&
+-        (!(this.theme_.backgroundImage &&
+-           this.theme_.backgroundImage.isUploadedImage)) &&
+-        // TODO(crbug.com/404247286) Enable snapshots for extension NTP with 1P
+-        // theme.
+-        this.newTabPageType_ === NewTabPageType.kFirstPartyWebUI;
++    return false;
+   }
+ 
+   private computeShowUploadedImageButton_(): boolean {
+@@ -291,7 +286,7 @@ export class AppearanceElement extends AppearanceElementBase {
+     if (this.handleClickForManagedThemes_()) {
+       return;
+     }
+-    this.dispatchEvent(new Event('edit-theme-click'));
++    this.apiProxy_.handler.chooseLocalCustomBackground();
+   }
+ 
+   protected onWallpaperSearchClick_() {
+diff --git a/chrome/browser/search/search.cc b/chrome/browser/search/search.cc
+index 58d75e090d..403735a333 100644
+--- a/chrome/browser/search/search.cc
++++ b/chrome/browser/search/search.cc
+@@ -101,6 +101,7 @@ enum NewTabURLState {
+   NEW_TAB_URL_MAX
+ };
+ 
++[[maybe_unused]]
+ const TemplateURL* GetDefaultSearchProviderTemplateURL(Profile* profile) {
+   if (profile) {
+     TemplateURLService* template_url_service =
+@@ -146,6 +147,7 @@ bool IsNTPOrRelatedURLHelper(const GURL& url, Profile* profile) {
+                                     IsMatchingServiceWorker(url, new_tab_url));
+ }
+ 
++[[maybe_unused]]
+ bool IsURLAllowedForSupervisedUser(const GURL& url, Profile& profile) {
+   if (!profile.IsChild()) {
+     return true;
+@@ -195,36 +197,10 @@ struct NewTabURLDetails {
+       }
+     }
+ #else
+-    const GURL local_url(default_is_google
+-                             ? chrome::ChromeUINewTabPageURLAsGURL()
+-                             : GURL(chrome::kChromeUINewTabPageThirdPartyURL));
+-    if (default_is_google) {
+-      return NewTabURLDetails(local_url, NEW_TAB_URL_VALID);
+-    }
++    (void)default_is_google;
++    const GURL local_url(chrome::ChromeUINewTabPageURLAsGURL());
+ #endif
+-
+-    const TemplateURL* template_url =
+-        GetDefaultSearchProviderTemplateURL(profile);
+-    if (!profile || !template_url) {
+-      return NewTabURLDetails(local_url, NEW_TAB_URL_BAD);
+-    }
+-
+-    GURL search_provider_url(template_url->new_tab_url_ref().ReplaceSearchTerms(
+-        TemplateURLRef::SearchTermsArgs(std::u16string()),
+-        UIThreadSearchTermsData()));
+-
+-    if (!search_provider_url.is_valid()) {
+-      return NewTabURLDetails(local_url, NEW_TAB_URL_NOT_SET);
+-    }
+-    if (!search_provider_url.SchemeIsCryptographic()) {
+-      return NewTabURLDetails(local_url, NEW_TAB_URL_INSECURE);
+-    }
+-    if (!IsURLAllowedForSupervisedUser(search_provider_url,
+-                                       CHECK_DEREF(profile))) {
+-      return NewTabURLDetails(local_url, NEW_TAB_URL_BLOCKED);
+-    }
+-
+-    return NewTabURLDetails(search_provider_url, NEW_TAB_URL_VALID);
++    return NewTabURLDetails(local_url, NEW_TAB_URL_VALID);
+   }
+ 
+   const GURL url;
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc b/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
+index 7b97c730d0..4cc436e688 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
+@@ -361,11 +361,9 @@ base::DictValue NewTabPageUI::GetLoadTimeData(
+            ntp_features::kNtpNextShowDismissalUIParam.Get());
+   dict.Set("ntpNextDisablementContextMenuEnabled",
+            ntp_features::kNtpNextDisablementContextMenuParam.Get());
+-  dict.Set("oneGoogleBarEnabled",
+-           base::FeatureList::IsEnabled(ntp_features::kNtpOneGoogleBar));
+-  dict.Set("shortcutsEnabled",
+-           base::FeatureList::IsEnabled(ntp_features::kNtpShortcuts));
+-  dict.Set("logoEnabled", base::FeatureList::IsEnabled(ntp_features::kNtpLogo));
++  dict.Set("oneGoogleBarEnabled", false);
++  dict.Set("shortcutsEnabled", true);
++  dict.Set("logoEnabled", false);
+   dict.Set("animatedDoodlesEnabled",
+            base::FeatureList::IsEnabled(ntp_features::kNtpAnimatedDoodles));
+   dict.Set("doodleMuralsEnabled",
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc
+index 8b03865cbc..776cc17a5e 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.cc
+@@ -279,10 +279,7 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
+   };
+   source->AddLocalizedStrings(kLocalizedStrings);
+ 
+-  source->AddBoolean(
+-      "modulesEnabled",
+-      ntp::HasModulesEnabled(module_id_details_,
+-                             IdentityManagerFactory::GetForProfile(profile_)));
++  source->AddBoolean("modulesEnabled", false);
+ 
+   source->AddBoolean("showDeviceThemeToggle",
+ #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+@@ -291,10 +288,7 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
+                      false);
+ #endif
+ 
+-  source->AddBoolean(
+-      "extensionsCardEnabled",
+-      base::FeatureList::IsEnabled(
+-          ntp_features::kCustomizeChromeSidePanelExtensionsCard));
++  source->AddBoolean("extensionsCardEnabled", false);
+ 
+   bool ntp_next_features_enabled =
+       ntp_realbox::IsNtpRealboxNextEnabled(profile_) &&
+@@ -302,7 +296,7 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
+   source->AddBoolean("ntpNextFeaturesEnabled", ntp_next_features_enabled);
+   source->AddBoolean("ntpNextDisablementEnabled",
+                      ntp_features::kNtpNextDisablementParam.Get());
+-  source->AddBoolean("wallpaperSearchEnabled", wallpaper_search_enabled);
++  source->AddBoolean("wallpaperSearchEnabled", false);
+   source->AddBoolean("toolbarCustomizationEnabled", !BUILDFLAG(IS_ANDROID));
+   source->AddBoolean(
+       "wallpaperSearchInspirationCardEnabled",
+@@ -345,8 +339,7 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
+              num_tools_eligible >= 2);
+   source->AddBoolean("aimPolicyEnabled", action_chips_eligible);
+ 
+-  source->AddBoolean("footerEnabled",
+-                     base::FeatureList::IsEnabled(ntp_features::kNtpFooter));
++  source->AddBoolean("footerEnabled", false);
+ 
+   webui::SetupWebUIDataSource(
+       source, kSidePanelCustomizeChromeResources,
