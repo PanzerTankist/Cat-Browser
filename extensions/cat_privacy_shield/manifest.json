@@ -1,14 +1,33 @@
 {
   "manifest_version": 3,
   "name": "Cat Privacy Shield",
-  "version": "1.1.0",
-  "description": "Hardens Cat Browser against Geolocation, WebRTC IP leaks, WebGL/Audio fingerprinting, and tracking URL parameters.",
+  "version": "1.2.0",
+  "description": "Privacy shield, live Tor switch, macOS OS spoofer, per-site Dark Mode, clean URL copier, and 1-click site data cleaner for Cat Browser.",
   "permissions": [
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "storage",
+    "tabs",
+    "scripting",
+    "browsingData",
+    "proxy"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
+  "icons": {
+    "128": "icon.png",
+    "256": "icon.png"
+  },
+  "action": {
+    "default_title": "Cat Shield & Tools",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "128": "icon.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
   "declarative_net_request": {
     "rule_resources": [
       {
@@ -29,6 +48,16 @@
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "dark_mode.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
     }
   ]
 }

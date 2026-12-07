@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cat Shield &amp; Tools</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 312px;
+      font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f8f9fc;
+      color: #14161c;
+      padding: 14px;
+      user-select: none;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .brand img {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: #6b7280;
+      max-width: 175px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #059669;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e5e8f0;
+      border-radius: 13px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid #f1f3f8;
+    }
+    .row:last-child { border-bottom: none; }
+    .row-info { display: flex; flex-direction: column; gap: 2px; padding-right: 10px; }
+    .row-title { font-size: 12.8px; font-weight: 600; color: #171920; }
+    .row-desc { font-size: 11px; color: #717887; }
+
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #d8dce6;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+      transition: transform 0.18s ease;
+    }
+    input:checked + .slider { background: #14161c; }
+    input:checked + .slider.tor { background: #6d4aff; }
+    input:checked + .slider::before { transform: translateX(16px); }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn {
+      border: 1px solid #e2e6f0;
+      background: #ffffff;
+      color: #1f2430;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 10px;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: center;
+    }
+    .btn:hover { background: #f1f4fa; border-color: #cfd5e4; }
+    .btn:active { transform: scale(0.98); }
+    .btn.danger:hover { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+
+    .toast {
+      margin-top: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #059669;
+      text-align: center;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="icon.png" alt="Cat" />
+      <div>
+        <div class="brand-title">Cat Shield</div>
+        <div class="brand-sub" id="siteHost">Active protection</div>
+      </div>
+    </div>
+    <span class="badge">Active</span>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div class="row-info">
+        <span class="row-title">Built-in Tor</span>
+        <span class="row-desc">Route traffic via local Tor (9050)</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="torToggle" />
+        <span class="slider tor"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-info">
+        <span class="row-title">Spoof OS as macOS</span>
+        <span class="row-desc">Sites see Apple Silicon macOS</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="macosToggle" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-info">
+        <span class="row-title">Dark Mode (this site)</span>
+        <span class="row-desc">Smart dark theme per domain</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="darkToggle" />
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="cleanCopyBtn">Copy Clean URL</button>
+    <button class="btn danger" id="clearSiteBtn">Clear Site Data</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+diff --git a/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc b/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
+index e0a1557cae..f5a8e68eb1 100644
+--- a/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
++++ b/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
+@@ -52,6 +52,38 @@
+ 
+ namespace {
+ constexpr int kHideTextForFlexPadding = 4;
++
++// Cat Browser: crisp 3-horizontal-line hamburger icon for the app menu button.
++class CatHamburgerIconSource : public gfx::CanvasImageSource {
++ public:
++  CatHamburgerIconSource(int size, SkColor color)
++      : gfx::CanvasImageSource(gfx::Size(size, size)), color_(color) {}
++
++  void Draw(gfx::Canvas* canvas) override {
++    const float s = static_cast<float>(size().width());
++    const float stroke = std::max(1.5f, s * 0.085f);
++    const float line_w = s * 0.68f;
++    const float x0 = (s - line_w) * 0.5f;
++    const float x1 = x0 + line_w;
++    const float cy = s * 0.5f;
++    const float gap = s * 0.22f;
++
++    cc::PaintFlags flags;
++    flags.setAntiAlias(true);
++    flags.setStyle(cc::PaintFlags::kStroke_Style);
++    flags.setStrokeWidth(stroke);
++    flags.setStrokeCap(cc::PaintFlags::kRound_Cap);
++    flags.setColor(color_);
++
++    canvas->DrawLine(gfx::PointF(x0, cy - gap), gfx::PointF(x1, cy - gap), flags);
++    canvas->DrawLine(gfx::PointF(x0, cy), gfx::PointF(x1, cy), flags);
++    canvas->DrawLine(gfx::PointF(x0, cy + gap), gfx::PointF(x1, cy + gap), flags);
++  }
++
++ private:
++  const SkColor color_;
++};
++
+ }  // namespace
+ 
+ // static
+@@ -151,19 +183,13 @@ void BrowserAppMenuButton::UpdateThemeBasedState() {
+ }
+ 
+ void BrowserAppMenuButton::UpdateIcon() {
+-  const gfx::VectorIcon& icon =
+-      ui::TouchUiController::Get()->touch_ui()
+-          ? features::IsRoundedIconsEnabled() ? kMoreVertIcon
+-                                              : kBrowserToolsTouchOldIcon
+-      : features::IsRoundedIconsEnabled() ? kMoreVertIcon
+-                                          : kBrowserToolsChromeRefreshOldIcon;
+   const int icon_size = GetIconSize();
+ 
+   for (auto state : kButtonStates) {
+     SkColor icon_color = GetForegroundColor(state);
+-    ui::ImageModel model =
+-        ui::ImageModel::FromVectorIcon(icon, icon_color, icon_size);
+-    SetImageModel(state, model);
++    gfx::ImageSkia hamburger = gfx::CanvasImageSource::MakeImageSkia<
++        CatHamburgerIconSource>(icon_size, icon_color);
++    SetImageModel(state, ui::ImageModel::FromImageSkia(hamburger));
+   }
+ }
+ 

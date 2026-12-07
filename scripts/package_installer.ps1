@@ -107,7 +107,7 @@ if (Test-Path $updaterCs) {
     if ($LASTEXITCODE -ne 0) { throw "Ошибка компиляции CatUpdater.cs ($LASTEXITCODE)" }
 }
 
-[System.IO.File]::WriteAllText((Join-Path $SourceDir "cat_version.txt"), "1.1.0", (New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText((Join-Path $SourceDir "cat_version.txt"), "1.2.0", (New-Object System.Text.UTF8Encoding($false)))
 
 # ---------------------------------------------------------------------------
 # 2. Компиляция GUI SFX-загрузчика CatSetupStub.exe

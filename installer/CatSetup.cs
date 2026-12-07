@@ -69,7 +69,7 @@ internal sealed class SubStream : Stream
 internal static class CatSetup
 {
     private const string MagicFooter = "CATSFX01";
-    private const string AppVersion = "1.1.0";
+    private const string AppVersion = "1.2.0";
 
     [DllImport("shell32.dll")]
     private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);

@@ -17,7 +17,7 @@ using System.Windows.Forms;
 internal static class CatUpdater
 {
     private const string RepoApiUrl = "https://api.github.com/repos/PanzerTankist/Cat-Browser/releases/latest";
-    private const string FallbackVersion = "1.1.0";
+    private const string FallbackVersion = "1.2.0";
     private const double SilentThrottleHours = 12.0;
 
     [DllImport("user32.dll")]
