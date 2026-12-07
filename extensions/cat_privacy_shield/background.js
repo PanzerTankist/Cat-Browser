@@ -155,3 +155,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 });
+
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install") {
+    chrome.storage.local.get({ welcomeShown: false }, (res) => {
+      if (!res.welcomeShown) {
+        chrome.storage.local.set({ welcomeShown: true });
+        chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+      }
+    });
+  }
+});

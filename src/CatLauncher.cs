@@ -183,27 +183,6 @@ internal static class CatLauncher
                 }
             }
 
-            // 2.5. Показываем минималистичный экран приветствия один раз при первом запуске
-            if (passThroughArgs.Count == 0)
-            {
-                try
-                {
-                    string welcomeUserDir = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "CatBrowser", "User Data");
-                    string welcomeMarker = Path.Combine(welcomeUserDir, ".cat_welcome_done");
-                    string welcomeHtml = Path.Combine(baseDir, "welcome", "index.html");
-                    if (!File.Exists(welcomeMarker) && File.Exists(welcomeHtml))
-                    {
-                        Directory.CreateDirectory(welcomeUserDir);
-                        File.WriteAllText(welcomeMarker, "1", Encoding.UTF8);
-                        string fileUrl = "file:///" + welcomeHtml.Replace("\\", "/");
-                        finalArgs.Add(QuoteRawArg(fileUrl));
-                    }
-                }
-                catch { }
-            }
-
             // 3. Пробрасываем внешние аргументы (URL, локальные файлы)
             foreach (string userArg in passThroughArgs)
             {
