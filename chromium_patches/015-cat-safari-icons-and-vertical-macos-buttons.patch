@@ -1,0 +1,204 @@
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_win.cc b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+index 8bcc77c6b9..4f375c3e5c 100644
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+@@ -10,13 +10,16 @@
+ #include <memory>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/memory/raw_ref.h"
+ #include "base/scoped_observation.h"
+ #include "base/trace_event/common/trace_event_common.h"
+ #include "base/trace_event/trace_event.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/chrome_dll_resource.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_properties.h"
++#include "components/prefs/pref_service.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -44,6 +47,7 @@
+ #include "ui/base/theme_provider.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/base/win/hwnd_metrics.h"
++#include "ui/compositor/layer.h"
+ #include "ui/color/color_provider_key.h"
+ #include "ui/display/win/dpi.h"
+ #include "ui/display/win/screen_win.h"
+@@ -162,6 +166,11 @@ BrowserLayoutParams BrowserFrameViewWin::GetBrowserLayoutParams() const {
+ }
+ 
+ bool BrowserFrameViewWin::CaptionButtonsOnLeadingEdge() const {
++  if (GetBrowserView() && GetBrowserView()->GetProfile() &&
++      GetBrowserView()->GetProfile()->GetPrefs()) {
++    return GetBrowserView()->GetProfile()->GetPrefs()->GetBoolean(
++        "cat.macos_window_buttons");
++  }
+   return false;
+ }
+ 
+@@ -420,8 +429,19 @@ gfx::RoundedCornersF BrowserFrameViewWin::GetWindowRoundedCorners() const {
+   const auto* const widget = GetWidget();
+   if (widget && !widget->IsMaximized() && !widget->IsFullscreen() &&
+       !IsWindowArranged(views::HWNDForWidget(widget))) {
+-    return gfx::RoundedCornersF(
+-        GetLayoutConstant(LayoutConstant::kToolbarCornerRadius));
++    int radius = GetLayoutConstant(LayoutConstant::kToolbarCornerRadius);
++    if (GetBrowserView() && GetBrowserView()->GetProfile() &&
++        GetBrowserView()->GetProfile()->GetPrefs()) {
++      radius = GetBrowserView()->GetProfile()->GetPrefs()->GetInteger(
++          "cat.ui_corner_radius");
++    }
++    // For custom radii > 8dp, DirectComposition clips the entire root visual
++    // with hardware anti-aliasing; keep inner corners square so no white
++    // corner triangles are painted behind the clip curve.
++    if (radius > 8) {
++      return gfx::RoundedCornersF();
++    }
++    return gfx::RoundedCornersF(static_cast<float>(std::max(0, radius)));
+   }
+   return gfx::RoundedCornersF();
+ }
+@@ -641,11 +661,21 @@ void BrowserFrameViewWin::PaintTitlebar(gfx::Canvas* canvas) const {
+   gfx::ScopedCanvas scoped_canvas(canvas);
+   float scale = canvas->UndoDeviceScaleFactor();
+   cc::PaintFlags flags;
+-  flags.setColor(color_utils::GetResultingPaintColor(
+-      GetColorProvider()->GetColor(ShouldPaintAsActive()
+-                                       ? kColorAccentBorderActive
+-                                       : kColorAccentBorderInactive),
+-      titlebar_color));
++  bool custom_dcomp_round = false;
++  if (!IsMaximized() && GetBrowserView() && GetBrowserView()->GetProfile() &&
++      GetBrowserView()->GetProfile()->GetPrefs()) {
++    custom_dcomp_round =
++        GetBrowserView()->GetProfile()->GetPrefs()->GetInteger(
++            "cat.ui_corner_radius") > 8;
++  }
++  flags.setColor(
++      custom_dcomp_round
++          ? titlebar_color
++          : color_utils::GetResultingPaintColor(
++                GetColorProvider()->GetColor(ShouldPaintAsActive()
++                                                 ? kColorAccentBorderActive
++                                                 : kColorAccentBorderInactive),
++                titlebar_color));
+   canvas->DrawRect(gfx::RectF(0, 0, width() * scale, y), flags);
+ 
+   const auto info = GetClientFrameElementInfo();
+@@ -727,21 +757,45 @@ void BrowserFrameViewWin::LayoutTitleBar() {
+ void BrowserFrameViewWin::LayoutCaptionButtons() {
+   TRACE_EVENT0("views.frame", "BrowserFrameViewWin::LayoutCaptionButtons");
+ 
++  const bool hide_window_buttons =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("hide-window-buttons");
+   caption_button_container_->SetVisible(
+-      !browser_widget()->IsFullscreen() ||
+-      GetBrowserView()->IsWindowControlsOverlayEnabled());
++      !hide_window_buttons &&
++      (!browser_widget()->IsFullscreen() ||
++       GetBrowserView()->IsWindowControlsOverlayEnabled()));
+ 
+   const gfx::Size preferred_size =
+-      caption_button_container_->GetPreferredSize();
++      hide_window_buttons ? gfx::Size()
++                          : caption_button_container_->GetPreferredSize();
+ 
+   const int height =
+       !GetBrowserView()->GetWebAppFrameToolbarPreferredSize().IsEmpty()
+           ? (TitlebarHeight(false) - WindowTopY())
+           : GetFrameHeight();
+ 
+-  caption_button_container_->SetBounds(width() - preferred_size.width(),
+-                                       WindowTopY(), preferred_size.width(),
++  int leading_x = 10;
++  if (CaptionButtonsOnLeadingEdge() && !IsMaximized() && GetBrowserView() &&
++      GetBrowserView()->GetProfile() &&
++      GetBrowserView()->GetProfile()->GetPrefs() &&
++      GetBrowserView()->GetProfile()->GetPrefs()->GetInteger(
++          "cat.ui_corner_radius") >= 22) {
++    leading_x = 14;
++  }
++  const int x = CaptionButtonsOnLeadingEdge()
++                    ? leading_x
++                    : (width() - preferred_size.width());
++  caption_button_container_->SetBounds(x, WindowTopY(), preferred_size.width(),
+                                        height);
++  if (CaptionButtonsOnLeadingEdge() &&
++      GetBrowserView()->ShouldDrawVerticalTabStrip()) {
++    if (!caption_button_container_->layer()) {
++      caption_button_container_->SetPaintToLayer();
++      caption_button_container_->layer()->SetFillsBoundsOpaquely(false);
++    }
++    if (auto* parent_layer = caption_button_container_->layer()->parent()) {
++      parent_layer->StackAtTop(caption_button_container_->layer());
++    }
++  }
+ }
+ 
+ void BrowserFrameViewWin::LayoutClientView() {
+diff --git a/ui/webui/resources/cr_components/most_visited/most_visited.css b/ui/webui/resources/cr_components/most_visited/most_visited.css
+index e9d6276b91..cda224e64b 100644
+--- a/ui/webui/resources/cr_components/most_visited/most_visited.css
++++ b/ui/webui/resources/cr_components/most_visited/most_visited.css
+@@ -15,7 +15,7 @@
+   --cr-tooltip-icon-fill-color: var(--cr-fallback-color-on-surface-subtle);
+   --icon-button-color-active: var(--google-grey-700);
+   --icon-button-color: var(--google-grey-600);
+-  --icon-size: var(--most-visited-icon-size, 48px);
++  --icon-size: var(--most-visited-icon-size, 56px);
+   --managed-tile-background-color: var(--cr-fallback-color-neutral-container);
+   --tile-background-color: rgb(229, 231, 232);
+   --tile-hover-color: rgba(var(--google-grey-900-rgb), .1);
+@@ -132,7 +132,7 @@
+   -webkit-app-region: no-drag;
+   -webkit-tap-highlight-color: transparent;
+   align-items: center;
+-  border-radius: 4px;
++  border-radius: 14px;
+   box-sizing: border-box;
+   cursor: pointer;
+   display: flex;
+@@ -261,19 +261,35 @@
+ 
+ .tile-icon {
+   align-items: center;
+-  background-color: var(--tile-background-color);
+-  border-radius: 50%;
++  background-color: rgba(255, 255, 255, 0.92);
++  backdrop-filter: blur(12px);
++  border-radius: 14px;
++  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
+   display: flex;
+   flex-shrink: 0;
+   height: var(--icon-size);
+   justify-content: center;
+-  margin-top: var(--most-visited-icon-margin-top, 16px);
++  margin-top: var(--most-visited-icon-margin-top, 12px);
++  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
++              box-shadow 160ms ease;
+   width: var(--icon-size);
+ }
+ 
++:host([is-dark_]) .tile-icon {
++  background-color: rgba(38, 41, 49, 0.88);
++  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.22);
++}
++
++.tile:hover .tile-icon,
++#addShortcut:hover .tile-icon {
++  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.20), 0 2px 6px rgba(0, 0, 0, 0.10);
++  transform: scale(1.06);
++}
++
+ .tile-icon img {
+-  height: 24px;
+-  width: 24px;
++  border-radius: 6px;
++  height: 30px;
++  width: 30px;
+ }
+ 
+ .managed-tile-icon {
